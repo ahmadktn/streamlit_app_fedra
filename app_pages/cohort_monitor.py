@@ -14,7 +14,8 @@ from fedra_app.pipeline import (
     STATES,
     FACULTY_DEPARTMENTS_MAP,
     ALL_DEPARTMENTS,
-    get_faculty_for_department
+    get_faculty_for_department,
+    get_department_max_years
 )
 from fedra_app.visualizations import (
     plot_cohort_risk_histogram,
@@ -78,7 +79,8 @@ with st.expander("Filter Cohort Records", expanded=True):
             index=default_dept_idx
         )
     with f_c3:
-        year_options = ["All Years", "Year 1 (100L)", "Year 2 (200L)", "Year 3 (300L)", "Year 4 (400L)", "Year 5 (500L)"]
+        dept_max_yr = get_department_max_years(selected_dept)
+        year_options = ["All Years"] + [f"Year {y} ({y}00L)" for y in range(1, dept_max_yr + 1)]
         selected_year_str = st.selectbox("Year of Study (Level)", year_options, index=0)
     with f_c4:
         selected_priority = st.multiselect(
@@ -95,6 +97,8 @@ if selected_faculty != "All Faculties":
     filtered_df = filtered_df[filtered_df['Faculty'] == selected_faculty]
 if selected_dept != "All Departments" and 'Department' in filtered_df.columns:
     filtered_df = filtered_df[filtered_df['Department'] == selected_dept]
+    if 'YearOfStudy' in filtered_df.columns:
+        filtered_df = filtered_df[pd.to_numeric(filtered_df['YearOfStudy'], errors='coerce') <= dept_max_yr]
 if selected_year_str != "All Years" and 'YearOfStudy' in filtered_df.columns:
     year_val = selected_year_str.split()[1] # extracts '1', '2', etc.
     filtered_df = filtered_df[filtered_df['YearOfStudy'].astype(str) == year_val]

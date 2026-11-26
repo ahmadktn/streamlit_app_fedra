@@ -39,9 +39,9 @@ st.caption("Benchmark candidate models, inspect cross-year generalizability acro
 
 artifacts = train_suite_models()
 
-# Interactive Department & Program-Duration Scope Controls
+# Automatic Department & Program-Duration Scope (Synced with Sidebar)
 with st.container(border=True):
-    sc_col1, sc_col2, sc_col3 = st.columns([1.4, 1.0, 1.4])
+    sc_col1, sc_col2 = st.columns([1.2, 1.8])
     dept_choices = ["All Departments (Overview)"] + ALL_DEPARTMENTS
     default_dept_idx = dept_choices.index(global_dept) if global_dept in dept_choices else 0
 
@@ -50,26 +50,18 @@ with st.container(border=True):
             "Benchmark Department Scope",
             dept_choices,
             index=default_dept_idx,
-            help="Automatically syncs with the sidebar Department Scope. Switch here to compare any department."
-        )
-
-    inferred_max_yr = get_department_max_years(selected_dept)
-    with sc_col2:
-        selected_max_yr = st.selectbox(
-            "Degree Duration (Years)",
-            [4, 5],
-            index=0 if inferred_max_yr == 4 else 1,
-            format_func=lambda y: f"{y}-Year Program (100L - {y}00L)",
-            help="Automatically set to 4 years for Science/Arts/Social/Management/Education/IT and 5 years for Engineering/Law/Pharmacy/Agriculture/Environmental/Clinical Medicine."
+            help="Automatically syncs with the sidebar Department Scope. Program duration (4 or 5 years) is detected automatically."
         )
 
     is_dept_scoped = selected_dept != "All Departments (Overview)"
-    with sc_col3:
+    selected_max_yr = get_department_max_years(selected_dept)
+
+    with sc_col2:
         if is_dept_scoped:
             parent_fac = get_faculty_for_department(selected_dept)
-            st.info(f"Active Scope: {selected_dept} ({parent_fac}) | {selected_max_yr}-Year Curriculum")
+            st.info(f"Active Scope: {selected_dept} ({parent_fac}) | Auto-detected {selected_max_yr}-Year Program (100L - {selected_max_yr}00L)")
         else:
-            st.info(f"Active Scope: University-Wide Overview | {selected_max_yr}-Year Span")
+            st.info(f"Active Scope: University-Wide Overview | {selected_max_yr}-Year Span (100L - {selected_max_yr}00L)")
 
 with st.spinner("Evaluating department-scoped benchmarks..."):
     eval_dict, yte, scope_meta = evaluate_models_for_department(

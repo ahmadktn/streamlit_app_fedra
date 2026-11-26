@@ -16,7 +16,8 @@ from fedra_app.pipeline import (
     STATES,
     FACULTY_DEPARTMENTS_MAP,
     ALL_DEPARTMENTS,
-    get_faculty_for_department
+    get_faculty_for_department,
+    get_department_max_years
 )
 from fedra_app.visualizations import plot_student_risk_gauge, plot_student_shap_waterfall, plot_what_if_comparison
 
@@ -81,7 +82,8 @@ with col_input:
                 default_dept_idx = dept_choices.index(global_dept)
             sel_dept = st.selectbox("Department (Specific Major)", dept_choices, index=default_dept_idx)
             sel_gender = st.selectbox("Gender", ["Male", "Female"])
-            sel_year = st.selectbox("Year of study", [1, 2, 3, 4, 5], index=1, format_func=lambda y: f"Year {y} ({y}00 Level)")
+            dept_years = list(range(1, get_department_max_years(sel_dept) + 1))
+            sel_year = st.selectbox("Year of study", dept_years, index=min(1, len(dept_years) - 1), format_func=lambda y: f"Year {y} ({y}00 Level)")
         with c2:
             sel_tuition = st.selectbox("Tuition fee status", ["Paid", "Unpaid"], index=0 if def_tuition=="Paid" else 1)
             sel_state = st.selectbox("State of origin", STATES, index=STATES.index("Lagos") if "Lagos" in STATES else 0)
