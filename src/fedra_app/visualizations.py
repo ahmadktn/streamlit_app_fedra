@@ -748,8 +748,8 @@ def plot_batch_faculty_bars(df):
     return fig
 
 
-def plot_year_performance_comparison(df_years):
-    """Grouped bar chart showing model performance metrics (Recall, Precision, F1) across academic years (1-5)."""
+def plot_year_performance_comparison(df_years, department=None):
+    """Grouped bar chart showing model performance metrics (Recall, Precision, F1) across academic years."""
     if df_years is None or df_years.empty:
         return None
         
@@ -784,8 +784,10 @@ def plot_year_performance_comparison(df_years):
         textposition='outside'
     ))
     
+    max_yr = int(df_years['Year'].max())
+    scope_prefix = f"{department}: " if department and department not in ("All Departments (Overview)", "All Departments") else ""
     fig.update_layout(barmode='group')
-    apply_sleek_layout(fig, title="Comparative Model Metrics Across Academic Years (Years 1 to 5)", height=400)
+    apply_sleek_layout(fig, title=f"{scope_prefix}Comparative Model Metrics Across Academic Years (Years 1 to {max_yr})", height=400)
     fig.update_yaxes(title="Metric Score (%)", range=[0, 115])
     fig.update_xaxes(title="Academic Level (Year of Study)")
     return fig

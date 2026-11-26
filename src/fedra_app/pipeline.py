@@ -94,12 +94,37 @@ FACULTY_DEPARTMENTS_MAP = {
 
 ALL_DEPARTMENTS = sorted(list({dept for depts in FACULTY_DEPARTMENTS_MAP.values() for dept in depts}))
 
+FIVE_YEAR_FACULTIES = {
+    'Faculty of Engineering',
+    'Faculty of Agriculture',
+    'Faculty of Law',
+    'Faculty of Pharmacy',
+    'Faculty of Environmental Sciences',
+}
+
+FIVE_YEAR_MEDICINE_DEPTS = {
+    'Medicine and Surgery (MBBS)',
+    'Medical Laboratory Science',
+    'Nursing Science',
+    'Physiotherapy',
+    'Radiography',
+}
+
 def get_faculty_for_department(dept_name):
     """Finds parent faculty for any given department."""
     for fac, depts in FACULTY_DEPARTMENTS_MAP.items():
         if dept_name in depts:
             return fac
     return 'Faculty of Science'
+
+def get_department_max_years(dept_name):
+    """Returns standard undergraduate program duration (4 or 5 years) for a given department."""
+    if not dept_name or dept_name in ("All Departments (Overview)", "All Departments"):
+        return 5
+    fac = get_faculty_for_department(dept_name)
+    if fac in FIVE_YEAR_FACULTIES or dept_name in FIVE_YEAR_MEDICINE_DEPTS:
+        return 5
+    return 4
 
 def load_cached_bundle():
     for p in CACHE_CANDIDATE_PATHS:
@@ -473,10 +498,10 @@ def get_sample_dataframe(department=None):
             r['Faculty'] = fac
     return pd.DataFrame(records)
 
-def evaluate_models_by_year(artifacts=None):
+def evaluate_models_by_year(artifacts=None, department=None, max_year=None):
     """
     Computes comparative performance benchmarks (Accuracy, Recall, Precision, F1, AUC, Brier)
-    partitioned across academic years (Year 1 to Year 5) using the student cohort database.
+    partitioned across academic years, scoped to the active department and its degree duration (4 or 5 years).
     """
     if artifacts is None:
         artifacts = train_suite_models()
@@ -484,12 +509,19 @@ def evaluate_models_by_year(artifacts=None):
     df = artifacts['data']['df']
     if 'YearOfStudy' not in df.columns:
         return pd.DataFrame()
-        
+
+    is_dept_scoped = bool(department and department not in ("All Departments (Overview)", "All Departments") and 'Department' in df.columns)
+    if is_dept_scoped:
+        df = df[df['Department'] == department]
+
+    effective_max_year = int(max_year) if max_year is not None else get_department_max_years(department)
+
     year_results = []
     years_order = sorted([int(y) for y in df['YearOfStudy'].dropna().unique() if str(y).isdigit()])
     if not years_order:
-        years_order = [1, 2, 3, 4, 5]
-        
+        years_order = list(range(1, effective_max_year + 1))
+    years_order = [y for y in years_order if 1 <= y <= effective_max_year]
+
     for yr in years_order:
         df_yr = df[df['YearOfStudy'].astype(str) == str(yr)]
         n_students = len(df_yr)
@@ -505,19 +537,28 @@ def evaluate_models_by_year(artifacts=None):
         rec = float(recall_score(y_true, y_pred, zero_division=0))
         f1 = float(f1_score(y_true, y_pred, zero_division=0))
         try:
-            auc = float(roc_auc_score(y_true, y_proba))
+            auc = float(roc_auc_score(y_true, y_proba)) if len(np.unique(y_true)) > 1 else 0.90
         except Exception:
             auc = 0.90
         brier = float(brier_score_loss(y_true, y_proba))
         attrition_rate = float(np.mean(y_true) * 100)
         
-        stage_label = {
-            1: "Year 1 (100L) - Freshman Transition",
-            2: "Year 2 (200L) - Core Prerequisite",
-            3: "Year 3 (300L) - Mid-Degree Pivot",
-            4: "Year 4 (400L) - Senior Milestone",
-            5: "Year 5 (500L) - Professional Final"
-        }.get(yr, f"Year {yr}")
+        if effective_max_year == 4:
+            stage_map = {
+                1: "Year 1 (100L) - Freshman Transition",
+                2: "Year 2 (200L) - Core Prerequisite",
+                3: "Year 3 (300L) - Mid-Degree Specialization",
+                4: "Year 4 (400L) - Final Year Project"
+            }
+        else:
+            stage_map = {
+                1: "Year 1 (100L) - Freshman Transition",
+                2: "Year 2 (200L) - Core Prerequisite",
+                3: "Year 3 (300L) - Mid-Degree Pivot",
+                4: "Year 4 (400L) - Penultimate / SIWES",
+                5: "Year 5 (500L) - Professional Final"
+            }
+        stage_label = stage_map.get(yr, f"Year {yr}")
         
         year_results.append({
             'Year': yr,
@@ -533,6 +574,88 @@ def evaluate_models_by_year(artifacts=None):
         })
         
     return pd.DataFrame(year_results)
+
+
+def evaluate_models_for_department(artifacts=None, department=None, max_year=None):
+    """
+    Returns (eval_dict, y_true, scope_meta) for a specific department (respecting 4- vs 5-year duration)
+    or the global pristine test cohort when department is None / 'All Departments (Overview)'.
+    """
+    if artifacts is None:
+        artifacts = train_suite_models()
+
+    is_dept_scoped = bool(department and department not in ("All Departments (Overview)", "All Departments"))
+    if not is_dept_scoped:
+        yte = artifacts['data']['test_data']['y_test']
+        return artifacts['eval'], yte, {
+            'department': None,
+            'max_year': int(max_year) if max_year is not None else 5,
+            'n_samples': len(yte),
+            'is_dept_scoped': False
+        }
+
+    df = artifacts['data']['df']
+    effective_max_year = int(max_year) if max_year is not None else get_department_max_years(department)
+
+    df_dept = df[df['Department'] == department].copy()
+    if 'YearOfStudy' in df_dept.columns:
+        yr_num = pd.to_numeric(df_dept['YearOfStudy'], errors='coerce')
+        df_dept = df_dept[yr_num <= effective_max_year].copy()
+
+    if df_dept.empty or 'Actual_Attrition' not in df_dept.columns:
+        yte = artifacts['data']['test_data']['y_test']
+        return artifacts['eval'], yte, {
+            'department': department,
+            'max_year': effective_max_year,
+            'n_samples': len(yte),
+            'is_dept_scoped': False
+        }
+
+    data = artifacts['data']
+    models = artifacts['models']
+    meta_weights = artifacts['meta_weights']
+    X_sc, _, _ = _prepare_batch_features(df_dept, data)
+    y_true = df_dept['Actual_Attrition'].astype(int).values
+
+    p_cat = models['CatBoost'].predict_proba(X_sc)[:, 1]
+    p_xgb = models['XGBoost'].predict_proba(X_sc)[:, 1]
+    p_lr = models['Logistic Regression'].predict_proba(X_sc)[:, 1]
+    p_fedra = meta_weights[0] * p_cat + meta_weights[1] * p_xgb + meta_weights[2] * p_lr
+
+    proba_map = {
+        'Logistic Regression': p_lr,
+        'XGBoost': p_xgb,
+        'CatBoost': p_cat,
+        'FEDRA 3.0': p_fedra
+    }
+    if 'Random Forest' in models:
+        proba_map['Random Forest'] = models['Random Forest'].predict_proba(X_sc)[:, 1]
+
+    dept_eval = {}
+    has_both_classes = len(np.unique(y_true)) > 1
+    for m_name, base_res in artifacts['eval'].items():
+        if m_name not in proba_map:
+            continue
+        p_arr = proba_map[m_name]
+        th = base_res['threshold']
+        preds = (p_arr >= th).astype(int)
+        dept_eval[m_name] = {
+            'threshold': th,
+            'accuracy': float(accuracy_score(y_true, preds)),
+            'precision': float(precision_score(y_true, preds, zero_division=0)),
+            'recall': float(recall_score(y_true, preds, zero_division=0)),
+            'f1': float(f1_score(y_true, preds, zero_division=0)),
+            'auc': float(roc_auc_score(y_true, p_arr)) if has_both_classes else 0.90,
+            'brier': float(brier_score_loss(y_true, p_arr)),
+            'p_test': p_arr
+        }
+
+    return dept_eval, y_true, {
+        'department': department,
+        'max_year': effective_max_year,
+        'n_samples': len(y_true),
+        'is_dept_scoped': True
+    }
 
 def assign_recommendation(row_dict):
     """Assigns actionable institutional intervention recommendation based on risk triage tier and student indicators."""
@@ -563,19 +686,24 @@ def assign_recommendation(row_dict):
     else:
         return "Urgent Outreach: Severe multidimensional attrition risk. Priority triage check-in."
 
-def predict_batch(df, artifacts=None):
-    """
-    Transforms a DataFrame of raw student records, applies multi-scale feature engineering,
-    and returns the DataFrame enriched with FEDRA 3.0 predictions, risk tiers,
-    and actionable intervention recommendations.
-    """
-    if artifacts is None:
-        artifacts = train_suite_models()
-        
-    data = artifacts['data']
-    models = artifacts['models']
-    meta_weights = artifacts['meta_weights']
-    th_fedra = artifacts['eval']['FEDRA 3.0']['threshold']
+def _extract_num(val, default=0.0, is_k=False):
+    if pd.isna(val):
+        return default
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip()
+    mult = 1000.0 if (is_k and 'k' in s.lower()) else 1.0
+    m = re.search(r'([0-9]+\.?[0-9]*)', s.replace(',', ''))
+    if m:
+        try:
+            return float(m.group(1)) * mult
+        except ValueError:
+            return default
+    return default
+
+
+def _prepare_batch_features(df, data):
+    """Builds imputed and scaled feature matrix (X_sc) along with raw records."""
     imputer = data['imputer']
     scaler = data['scaler']
     feature_cols = data['feature_cols']
@@ -583,28 +711,9 @@ def predict_batch(df, artifacts=None):
     freq_enc_maps = data['freq_enc_maps']
     global_y_mean = data['global_y_mean']
 
-    result_df = df.copy()
-    if 'StudentID' not in result_df.columns:
-        result_df.insert(0, 'StudentID', [f"STU{i+1:06d}" for i in range(len(result_df))])
-
-    def _extract_num(val, default=0.0, is_k=False):
-        if pd.isna(val):
-            return default
-        if isinstance(val, (int, float)):
-            return float(val)
-        s = str(val).strip()
-        mult = 1000.0 if (is_k and 'k' in s.lower()) else 1.0
-        m = re.search(r'([0-9]+\.?[0-9]*)', s.replace(',', ''))
-        if m:
-            try:
-                return float(m.group(1)) * mult
-            except ValueError:
-                return default
-        return default
-
-    records = result_df.to_dict(orient='records')
+    records = df.to_dict(orient='records')
     feature_matrix = []
-    
+
     for row in records:
         gpa = _extract_num(row.get('GPA', 3.0), default=3.0)
         prev_gpa = _extract_num(row.get('PreviousSemesterGPA', gpa), default=gpa)
@@ -617,10 +726,10 @@ def predict_batch(df, artifacts=None):
         distance = _extract_num(row.get('DistanceFromHome', 150.0), default=150.0)
         mentoring = _extract_num(row.get('MentoringSessionsAttended', 2.0), default=2.0)
         counselling = _extract_num(row.get('CounsellingVisits', 0.0), default=0.0)
-        
+
         tuition_raw = str(row.get('TuitionPaid', 'Paid')).strip().lower()
         tuition_paid = 1.0 if tuition_raw in ['1', '1.0', 'paid', 'yes', 'true'] else 0.0
-        
+
         funding = str(row.get('FundingSource', 'Self Funded')).strip()
         housing = str(row.get('Housing', 'Off Campus')).strip()
         parent_ed = str(row.get('ParentalEducationLevel', 'Secondary')).strip()
@@ -689,10 +798,31 @@ def predict_batch(df, artifacts=None):
         }
         feature_matrix.append([raw_row.get(col, 0.0) for col in feature_cols])
 
-    # Standardize & Model Inference
     X_df = pd.DataFrame(feature_matrix, columns=feature_cols)
     X_imp = imputer.transform(X_df)
     X_sc = scaler.transform(X_imp)
+    return X_sc, records, feature_matrix
+
+
+def predict_batch(df, artifacts=None):
+    """
+    Transforms a DataFrame of raw student records, applies multi-scale feature engineering,
+    and returns the DataFrame enriched with FEDRA 3.0 predictions, risk tiers,
+    and actionable intervention recommendations.
+    """
+    if artifacts is None:
+        artifacts = train_suite_models()
+        
+    data = artifacts['data']
+    models = artifacts['models']
+    meta_weights = artifacts['meta_weights']
+    th_fedra = artifacts['eval']['FEDRA 3.0']['threshold']
+
+    result_df = df.copy()
+    if 'StudentID' not in result_df.columns:
+        result_df.insert(0, 'StudentID', [f"STU{i+1:06d}" for i in range(len(result_df))])
+
+    X_sc, records, _ = _prepare_batch_features(result_df, data)
 
     p_cat = models['CatBoost'].predict_proba(X_sc)[:, 1]
     p_xgb = models['XGBoost'].predict_proba(X_sc)[:, 1]

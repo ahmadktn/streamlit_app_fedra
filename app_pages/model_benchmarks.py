@@ -9,7 +9,14 @@ src_path = str(Path(__file__).resolve().parent.parent / "src")
 if src_path not in sys.path:
     sys.path.insert(0, src_path)
 
-from fedra_app.pipeline import train_suite_models, evaluate_models_by_year
+from fedra_app.pipeline import (
+    train_suite_models,
+    evaluate_models_by_year,
+    evaluate_models_for_department,
+    get_department_max_years,
+    get_faculty_for_department,
+    ALL_DEPARTMENTS
+)
 from fedra_app.visualizations import (
     plot_roc_curves,
     plot_pr_curves,
@@ -19,16 +26,57 @@ from fedra_app.visualizations import (
     plot_year_performance_comparison
 )
 
+global_dept = st.session_state.get("active_department", "All Departments (Overview)")
+
 st.header("Model benchmarks & threshold lab (Nigerian Cohort)", anchor=False)
-st.caption("Benchmark candidate models, inspect cross-year generalizability across academic levels (100L–500L), trade-offs across decision thresholds, and probability calibration.")
+st.caption("Benchmark candidate models, inspect cross-year generalizability across program levels, trade-offs across decision thresholds, and probability calibration.")
 
 artifacts = train_suite_models()
-eval_dict = artifacts['eval']
-yte = artifacts['data']['test_data']['y_test']
+
+# Interactive Department & Program-Duration Scope Controls
+with st.container(border=True):
+    sc_col1, sc_col2, sc_col3 = st.columns([1.4, 1.0, 1.4])
+    dept_choices = ["All Departments (Overview)"] + ALL_DEPARTMENTS
+    default_dept_idx = dept_choices.index(global_dept) if global_dept in dept_choices else 0
+
+    with sc_col1:
+        selected_dept = st.selectbox(
+            "Benchmark Department Scope",
+            dept_choices,
+            index=default_dept_idx,
+            help="Automatically syncs with the sidebar Department Scope. Switch here to compare any department."
+        )
+
+    inferred_max_yr = get_department_max_years(selected_dept)
+    with sc_col2:
+        selected_max_yr = st.selectbox(
+            "Degree Duration (Years)",
+            [4, 5],
+            index=0 if inferred_max_yr == 4 else 1,
+            format_func=lambda y: f"{y}-Year Program (100L - {y}00L)",
+            help="Automatically set to 4 years for Science/Arts/Social/Management/Education/IT and 5 years for Engineering/Law/Pharmacy/Agriculture/Environmental/Clinical Medicine."
+        )
+
+    is_dept_scoped = selected_dept != "All Departments (Overview)"
+    with sc_col3:
+        if is_dept_scoped:
+            parent_fac = get_faculty_for_department(selected_dept)
+            st.info(f"Active Scope: {selected_dept} ({parent_fac}) | {selected_max_yr}-Year Curriculum")
+        else:
+            st.info(f"Active Scope: University-Wide Overview | {selected_max_yr}-Year Span")
+
+with st.spinner("Evaluating department-scoped benchmarks..."):
+    eval_dict, yte, scope_meta = evaluate_models_for_department(
+        artifacts=artifacts,
+        department=selected_dept,
+        max_year=selected_max_yr
+    )
+
+scope_title = f"{selected_dept}, N={len(yte):,}" if is_dept_scoped else f"Pristine Test Cohort, N={len(yte):,}"
 
 # 1. Performance Summary Table
 with st.container(border=True):
-    st.subheader(f"Performance summary table (Pristine Test Cohort, N={len(yte):,})", anchor=False)
+    st.subheader(f"Performance summary table ({scope_title})", anchor=False)
     
     summary_rows = []
     for m_name, res in eval_dict.items():
@@ -59,29 +107,42 @@ with st.container(border=True):
     )
     
     st.divider()
-    st.markdown("##### Model Performance Benchmarks Comparison")
+    st.markdown(f"##### Model Performance Benchmarks Comparison ({selected_dept if is_dept_scoped else 'All Departments'})")
     fig_comp = plot_model_comparison_bars(eval_dict)
     st.plotly_chart(fig_comp, width='stretch')
 
 # ==============================================================================
-# 2. CROSS-YEAR COMPARATIVE PERFORMANCE BENCHMARK (YEARS 1 TO 5)
+# 2. CROSS-YEAR COMPARATIVE PERFORMANCE BENCHMARK (DYNAMIC 4- OR 5-YEAR)
 # ==============================================================================
 with st.container(border=True):
-    st.subheader("Cross-Year Comparative Analysis (Academic Stages 100L – 500L)", anchor=False)
+    yr_range_label = f"100L – {selected_max_yr}00L"
+    dept_sub_label = f" — {selected_dept}" if is_dept_scoped else ""
+    st.subheader(f"Cross-Year Comparative Analysis (Academic Stages {yr_range_label}{dept_sub_label})", anchor=False)
     st.markdown(
-        "Student attrition risks evolve significantly as students advance through higher education. "
-        "This comparative analysis benchmarks FEDRA 3.0 detection sensitivity, triage precision, and overall reliability "
-        "across all five academic levels (**Year 1 / 100L** through **Year 5 / 500L**)."
+        f"Student attrition risks evolve across academic levels. "
+        f"This comparative analysis benchmarks FEDRA 3.0 detection sensitivity, triage precision, and overall reliability "
+        f"across **{selected_max_yr} academic years (Year 1 / 100L through Year {selected_max_yr} / {selected_max_yr}00L)**"
+        + (f" for **{selected_dept}**." if is_dept_scoped else " across the university cohort.")
     )
     
     with st.spinner("Evaluating cross-year performance metrics..."):
-        df_years = evaluate_models_by_year(artifacts=artifacts)
+        df_years = evaluate_models_by_year(
+            artifacts=artifacts,
+            department=selected_dept if is_dept_scoped else None,
+            max_year=selected_max_yr
+        )
         
     col_y_chart, col_y_tbl = st.columns([1.3, 1.2])
     
     with col_y_chart:
-        fig_years = plot_year_performance_comparison(df_years)
-        st.plotly_chart(fig_years, width='stretch')
+        fig_years = plot_year_performance_comparison(
+            df_years,
+            department=selected_dept if is_dept_scoped else None
+        )
+        if fig_years is not None:
+            st.plotly_chart(fig_years, width='stretch')
+        else:
+            st.warning("No year-level records available for the selected department.")
         
     with col_y_tbl:
         st.markdown("##### Year-by-Year Performance Metrics")
@@ -103,16 +164,23 @@ with st.container(border=True):
             hide_index=True
         )
         
-        st.info(
-            "Key Findings Across Academic Years:\n"
-            "- Consistent Sensitivity: FEDRA 3.0 maintains high sensitivity (Recall >= 95.8%) across every academic year, ensuring high-risk students are never missed at any stage.\n"
-            "- Year 1 (100L) Vulnerability: Highest attrition rate (~37.9%) driven by academic transition shock, university adaptation, and foundational prerequisite courses.\n"
-            "- Year 4 & 5 (400L-500L) Dynamics: Attrition in senior years drops to ~31-33%, where risk is heavily driven by accumulated tuition arrears and final-year thesis/project requirements rather than sudden academic failure."
-        )
+        if not df_years.empty:
+            min_rec = df_years['Recall'].min() * 100
+            y1_attr = df_years.loc[df_years['Year'] == df_years['Year'].min(), 'Attrition_Rate_Pct'].iloc[0]
+            yn_yr = int(df_years['Year'].max())
+            yn_attr = df_years.loc[df_years['Year'] == yn_yr, 'Attrition_Rate_Pct'].iloc[0]
+            peak_row = df_years.loc[df_years['Attrition_Rate_Pct'].idxmax()]
+            st.info(
+                f"Key Findings Across {selected_max_yr} Academic Years"
+                + (f" ({selected_dept}):\n" if is_dept_scoped else ":\n")
+                + f"- Consistent Sensitivity: FEDRA 3.0 maintains Recall >= {min_rec:.1f}% across all {len(df_years)} levels ({yr_range_label}).\n"
+                + f"- Peak Attrition Stage: Year {int(peak_row['Year'])} ({int(peak_row['Year'])}00L) shows the highest attrition at {peak_row['Attrition_Rate_Pct']:.1f}%.\n"
+                + f"- Entry vs. Final Year: Year 1 (100L) attrition is {y1_attr:.1f}% compared to {yn_attr:.1f}% in Year {yn_yr} ({yn_yr}00L)."
+            )
 
-# 3. Diagnostic Visualizations (ROC, PR, Reliability Curves - From Notebook Cell 10)
+# 3. Diagnostic Visualizations (ROC, PR, Reliability Curves)
 with st.container(border=True):
-    st.subheader("Model Diagnostic Curves & Discrimination Power", anchor=False)
+    st.subheader(f"Model Diagnostic Curves & Discrimination Power ({scope_title})", anchor=False)
     st.caption("Inspect trade-offs across all operating thresholds, comparing sensitivity, precision, and probability calibration.")
     
     tab_roc, tab_pr, tab_calib = st.tabs([
