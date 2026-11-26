@@ -1,4 +1,5 @@
 import sys
+import importlib
 from pathlib import Path
 import streamlit as st
 import pandas as pd
@@ -8,6 +9,11 @@ from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_sc
 src_path = str(Path(__file__).resolve().parent.parent / "src")
 if src_path not in sys.path:
     sys.path.insert(0, src_path)
+
+import fedra_app.pipeline
+import fedra_app.visualizations
+importlib.reload(fedra_app.pipeline)
+importlib.reload(fedra_app.visualizations)
 
 from fedra_app.pipeline import (
     train_suite_models,
