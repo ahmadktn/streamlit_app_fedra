@@ -49,7 +49,7 @@ with st.container(border=True):
     st.markdown(
         "Download a pre-formatted template to ensure your institutional dataset matches the FEDRA 3.0 schema. "
         "Because different courses have different academic loads and risk factors, you can select your **specific course** "
-        "to download a tailored blank header or sample data populated with realistic student records."
+        "to download a tailored blank header or sample data populated with realistic cohort student records (5.0 GPA scale)."
     )
     
     col_t_course, col_dl1, col_dl2, col_demo = st.columns([1.2, 1, 1, 1.2])
@@ -77,7 +77,7 @@ with st.container(border=True):
             file_name=f"fedra3_template_{course_slug}.csv",
             mime="text/csv",
             help=f"CSV containing the canonical column headers customized for {course_template_choice}.",
-            use_container_width=True
+            width='stretch'
         )
         
     with col_dl2:
@@ -88,12 +88,12 @@ with st.container(border=True):
             file_name=f"fedra3_sample_{course_slug}.csv",
             mime="text/csv",
             help=f"CSV with 10 representative student profiles for {course_template_choice}.",
-            use_container_width=True
+            width='stretch'
         )
         
     with col_demo:
         demo_btn_lbl = f"Load demo ({target_course_param[:14]}..)" if target_course_param and len(target_course_param) > 16 else f"Load demo ({target_course_param or '10 students'})"
-        if st.button(demo_btn_lbl, use_container_width=True, type="secondary"):
+        if st.button(demo_btn_lbl, width='stretch', type="secondary"):
             st.session_state['batch_df_raw'] = get_sample_dataframe(department=target_course_param)
             st.session_state['batch_source_name'] = f"Demo ({course_template_choice})"
             if 'batch_predictions' in st.session_state:
@@ -107,11 +107,11 @@ with st.container(border=True):
             **Academic & Behavioral Indicators:**
             - `StudentID`: Unique student identifier (e.g. `STU-1001`)
             - `GPA`: Current estimated GPA on a 5.0 scale (e.g. `3.45`)
-            - `PreviousSemesterGPA`: Prior term GPA on 5.0 scale (e.g. `3.20`)
+            - `PreviousSemesterGPA`: Prior semester GPA on 5.0 scale (e.g. `3.20`)
             - `AttendanceRate`: Class attendance percentage `0`–`100` (e.g. `85.0` or `85%`)
             - `StudyHoursPerWeek`: Weekly independent study hours (e.g. `15`)
-            - `FailedCourses`: Number of registered courses failed (e.g. `0`, `2`)
-            - `CoursesCreditLoad`: Total credit unit load (e.g. `18`)
+            - `FailedCourses`: Number of failed subjects / active backlogs (e.g. `0`, `2`)
+            - `CoursesCreditLoad`: Total registered subject credit load (e.g. `18`)
             - `MentoringSessionsAttended`: Peer/faculty mentoring sessions (e.g. `2`)
             - `CounsellingVisits`: Institutional guidance visits (e.g. `0`)
             - `LibraryVisitsPerMonth`: Monthly physical/digital library visits (e.g. `4`)
@@ -119,18 +119,18 @@ with st.container(border=True):
         with c_sch2:
             st.markdown("""
             **Socioeconomic, Demographic & Institutional Context:**
-            - `TuitionPaid`: Tuition fee status (`Paid` or `Unpaid`, `1` or `0`)
-            - `MonthlyAllowance`: Monthly living allowance in Naira (e.g. `45000` or `45k`)
+            - `TuitionPaid`: Tuition / semester fee status (`Paid` or `Unpaid`, `1` or `0`)
+            - `MonthlyAllowance`: Monthly living allowance in ₦ Naira (cohort currency, e.g. `45000` or `45k`)
             - `FundingSource`: `Self Funded`, `Government Loan`, `Partial Scholarship`, `Full Scholarship`, `Family Support`
-            - `Housing`: `Off Campus`, `On Campus`, `Family Home`
+            - `Housing`: `Off Campus` (PG / Rented), `On Campus` (Hostel), `Family Home` (Day Scholar)
             - `DistanceFromHome`: Commute distance from residence in km (e.g. `35`)
-            - `Faculty`: Academic stream of the course (e.g. `Faculty of Science`, `Faculty of Engineering`)
-            - `Department`: Enrolled course / degree program (e.g. `Computer Science`)
+            - `Faculty`: Academic stream / faculty (e.g. `Faculty of Science`, `Faculty of Engineering`)
+            - `Department`: Enrolled degree course / branch (e.g. `Computer Science`)
             - `YearOfStudy`: Academic year level (`1`, `2`, `3`, `4`, `5`)
-            - `State`: State of origin (e.g. `Lagos`, `Kano`, `Plateau`)
+            - `State`: State of origin in cohort data (e.g. `Lagos`, `Kano`, `Plateau`)
             - `Gender`: `Male`, `Female`
             """)
-        st.caption("ℹ️ *Note: Missing or unrecognized columns will automatically fall back to balanced median/mode baseline values so prediction never fails.*")
+        st.caption("*Note: Missing or unrecognized columns will automatically fall back to balanced median/mode baseline values so prediction never fails.*")
 
 st.divider()
 
@@ -178,7 +178,7 @@ if 'batch_df_raw' in st.session_state:
     with st.container(border=True):
         st.subheader("Course Isolation & Focus Analysis", anchor=False)
         st.markdown(
-            "Different courses possess distinct grading curves, credit loads, and dropout dynamics. "
+            "Different courses possess distinct grading curves, subject credit loads, and dropout dynamics. "
             "To isolate course-wise risk profiles and avoid confounding effects across disparate programs, "
             "select **one course at a time** below for dedicated analysis, triage, and targeted export."
         )
@@ -208,7 +208,7 @@ if 'batch_df_raw' in st.session_state:
     # Prediction Action Button
     col_btn, col_info = st.columns([1, 2])
     with col_btn:
-        run_pred = st.button("Run FEDRA 3.0 Batch Prediction", type="primary", use_container_width=True)
+        run_pred = st.button("Run FEDRA 3.0 Batch Prediction", type="primary", width='stretch')
         
     with col_info:
         st.caption(f"Ensemble Models: CatBoost (w=0.45), XGBoost (w=0.45), Logistic Anchor (w=0.10) | Calibrated Cutoff: {th_fedra*100:.1f}%")
@@ -342,20 +342,27 @@ if 'batch_df_raw' in st.session_state:
         ]
         # Only select columns that exist in DataFrame
         queue_cols = [c for c in display_queue_cols if c in filtered_res.columns]
+        queue_display_df = filtered_res[queue_cols].copy()
+        if 'Faculty' in queue_display_df.columns:
+            queue_display_df['Faculty'] = queue_display_df['Faculty'].map(FACULTY_TO_STREAM).fillna(queue_display_df['Faculty'])
 
         st.dataframe(
-            filtered_res[queue_cols],
+            queue_display_df,
             column_config={
+                "Faculty": "Academic Stream",
+                "Department": "Course / Program",
                 "Risk_Score_Pct": st.column_config.ProgressColumn(
                     "Dropout Risk",
                     format="%.1f%%",
                     min_value=0.0,
                     max_value=100.0,
                 ),
-                "GPA": st.column_config.NumberColumn("Current GPA", format="%.2f"),
+                "GPA": st.column_config.NumberColumn("Current GPA (5.0)", format="%.2f"),
+                "PreviousSemesterGPA": st.column_config.NumberColumn("Prev Sem GPA", format="%.2f"),
                 "GPA_Momentum": st.column_config.NumberColumn("Momentum", format="%+.2f"),
                 "AttendanceRate": st.column_config.NumberColumn("Attendance", format="%.1f%%"),
                 "YearOfStudy": st.column_config.TextColumn("Year"),
+                "TuitionPaid": st.column_config.TextColumn("Fee Status"),
                 "Intervention_Priority": st.column_config.TextColumn("Triage Tier"),
                 "Actionable_Recommendation": st.column_config.TextColumn("Personalized Intervention Action")
             },
@@ -382,7 +389,7 @@ if 'batch_df_raw' in st.session_state:
                     file_name=f"fedra3_predictions_{course_safe_name}.csv",
                     mime="text/csv",
                     type="primary",
-                    use_container_width=True
+                    width='stretch'
                 )
             with c_exp2:
                 at_risk_df = res_df[res_df['Predicted_At_Risk'] == 1]
@@ -393,7 +400,7 @@ if 'batch_df_raw' in st.session_state:
                     file_name=f"fedra3_predictions_{course_safe_name}_at_risk.csv",
                     mime="text/csv",
                     disabled=(len(at_risk_df) == 0),
-                    use_container_width=True
+                    width='stretch'
                 )
             with c_exp3:
                 full_csv = full_res_df.to_csv(index=False).encode('utf-8')
@@ -402,7 +409,7 @@ if 'batch_df_raw' in st.session_state:
                     data=full_csv,
                     file_name="fedra3_batch_predictions_all_courses.csv",
                     mime="text/csv",
-                    use_container_width=True
+                    width='stretch'
                 )
         else:
             c_exp1, c_exp2 = st.columns(2)
@@ -414,7 +421,7 @@ if 'batch_df_raw' in st.session_state:
                     file_name="fedra3_batch_predictions_full.csv",
                     mime="text/csv",
                     type="primary",
-                    use_container_width=True
+                    width='stretch'
                 )
             with c_exp2:
                 at_risk_df = res_df[res_df['Predicted_At_Risk'] == 1]
@@ -425,7 +432,7 @@ if 'batch_df_raw' in st.session_state:
                     file_name="fedra3_batch_predictions_at_risk_only.csv",
                     mime="text/csv",
                     disabled=(len(at_risk_df) == 0),
-                    use_container_width=True
+                    width='stretch'
                 )
 else:
     st.info("Please upload a student CSV file above, or click Load demo dataset to preview the batch prediction workflow.")

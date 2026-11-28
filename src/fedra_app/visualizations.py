@@ -179,7 +179,7 @@ def plot_attendance_gpa_density(df, sample_n=3000):
     
     apply_sleek_layout(fig, title=f"Attendance Rate (%) vs. Current GPA Density (N={len(df_plot):,})", height=430)
     fig.update_xaxes(title="Lecture Attendance Rate (%)", range=[5, 105])
-    fig.update_yaxes(title="Current Cumulative GPA (out of 5.0)", range=[0.0, 5.2])
+    fig.update_yaxes(title="Current Cumulative GPA (5.0 Scale)", range=[0.0, 5.2])
     return fig
 
 
@@ -243,7 +243,7 @@ def plot_stream_risk_breakdown(df):
 
 
 def plot_state_risk_bars(df):
-    """Attrition rate across Nigerian states of origin."""
+    """Attrition rate across states of origin."""
     target_col = 'Actual_Attrition' if 'Actual_Attrition' in df.columns else 'Predicted_At_Risk'
     state_rates = df.groupby('State')[target_col].mean().sort_values(ascending=True) * 100
     
@@ -286,8 +286,8 @@ def plot_tuition_risk_impact(df):
         text='Count'
     )
     fig.update_traces(textposition='outside')
-    apply_sleek_layout(fig, title="Tuition Payment Status vs. Intervention Priority Cohorts", height=360)
-    fig.update_xaxes(title="Tuition Payment Status")
+    apply_sleek_layout(fig, title="Tuition / Fee Payment Status vs. Intervention Priority Cohorts", height=360)
+    fig.update_xaxes(title="Fee Payment Status")
     fig.update_yaxes(title="Student Population")
     return fig
 

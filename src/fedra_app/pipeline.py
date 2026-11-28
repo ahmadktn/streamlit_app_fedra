@@ -150,12 +150,15 @@ def get_stream_for_course(course_name):
 
 def get_course_max_years(course_name):
     """Returns standard undergraduate program duration (4 or 5 years) for a given course."""
-    if not course_name or course_name in ("All Courses (Overview)", "All Courses"):
+    if not course_name or course_name in ("All Courses (Overview)", "All Courses", "All Departments (Overview)", "All Departments"):
         return 5
     fac = get_faculty_for_department(course_name)
     if fac in FIVE_YEAR_FACULTIES or course_name in FIVE_YEAR_MEDICINE_DEPTS:
         return 5
     return 4
+
+
+get_department_max_years = get_course_max_years
 
 def load_cached_bundle():
     for p in CACHE_CANDIDATE_PATHS:
@@ -352,14 +355,14 @@ def compute_student_shap(student_dict, artifacts=None, max_features=10):
     
     # Feature display name mapping for student counseling clarity
     friendly_names = {
-        'GPA_num': 'Current GPA',
+        'GPA_num': 'Current GPA (5.0 Scale)',
         'PreviousSemesterGPA': 'Previous Semester GPA',
         'gpa_momentum': 'GPA Velocity / Momentum',
         'AttendanceRate_num': 'Lecture Attendance Rate',
-        'FailedCourses': 'Failed Courses Count',
+        'FailedCourses': 'Failed Subjects (Backlogs)',
         'academic_standing_index': 'Academic Standing Index',
-        'failure_load_ratio': 'Failed Courses to Credit Ratio',
-        'TuitionPaid': 'Tuition Payment Status',
+        'failure_load_ratio': 'Backlog-to-Credit Load Ratio',
+        'TuitionPaid': 'Fee Payment Status',
         'financial_precarity': 'Financial Precarity Index',
         'StudyHoursPerWeek_num': 'Weekly Study Hours',
         'study_effort_score': 'Study Effort Combined Score',
@@ -371,13 +374,17 @@ def compute_student_shap(student_dict, artifacts=None, max_features=10):
         'support_utilization_ratio': 'Support Utilization Ratio',
         'CounsellingVisits': 'Counselling Visits',
         'first_gen_hardship': 'First-Gen Financial Hardship',
-        'CoursesCreditLoad': 'Registered Credit Load',
+        'CoursesCreditLoad': 'Subject Credit Load',
         'YearOfStudy': 'Year of Study',
         'Dependants': 'Number of Dependants',
         'PartTimeJob': 'Has Part-Time Job',
         'LibraryVisitsPerMonth': 'Library Visits per Month',
         'ExtracurricularActivities': 'Extracurricular Activities',
-        'Age_num': 'Student Age'
+        'Age_num': 'Student Age',
+        'EntryMode_clean_UTME': 'Entry Mode: Entrance Exam (UTME)',
+        'EntryMode_clean_Direct Entry': 'Entry Mode: Lateral / Direct Entry',
+        'Housing_clean_Off Campus': 'Housing: Off-Campus / PG',
+        'Housing_clean_On Campus': 'Housing: On-Campus Hostel'
     }
     
     records = []
@@ -696,7 +703,7 @@ def assign_recommendation(row_dict):
     
     tuition = str(row_dict.get('TuitionPaid', 'Paid')).lower().strip()
     if tuition in ['unpaid', '0', '0.0', 'false', 'no']:
-        return "Financial Precarity Alert: Facilitate bursary / work-study intervention for unpaid tuition."
+        return "Financial Precarity Alert: Facilitate fee waiver / scholarship or work-study support for unpaid fees."
     
     att = float(row_dict.get('AttendanceRate_num', row_dict.get('AttendanceRate', 70.0)))
     if att < 40.0:
@@ -713,9 +720,20 @@ def assign_recommendation(row_dict):
     gpa = float(row_dict.get('GPA_num', row_dict.get('GPA', 3.0)))
     failed = float(row_dict.get('FailedCourses', 0.0))
     if gpa < 2.0 or failed >= 2.0:
-        return "Academic Crisis: Schedule emergency advising & course reduction/recovery plan."
+        return "Academic Crisis: Schedule emergency advising & backlog recovery / workload reduction plan."
     else:
         return "Urgent Outreach: Severe multidimensional attrition risk. Priority triage check-in."
+
+
+def format_recommendation_display(text):
+    """Maps legacy cached intervention strings to Indian-familiar academic terminology for display."""
+    if not isinstance(text, str):
+        return text
+    return (
+        text.replace("bursary / work-study intervention for unpaid tuition", "fee waiver / scholarship or work-study support for unpaid fees")
+        .replace("course reduction/recovery plan", "backlog recovery / workload reduction plan")
+        .replace("stream reduction/recovery plan", "backlog recovery / workload reduction plan")
+    )
 
 def _extract_num(val, default=0.0, is_k=False):
     if pd.isna(val):

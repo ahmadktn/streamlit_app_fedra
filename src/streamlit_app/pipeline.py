@@ -94,6 +94,33 @@ FACULTY_DEPARTMENTS_MAP = {
 
 ALL_DEPARTMENTS = sorted(list({dept for depts in FACULTY_DEPARTMENTS_MAP.values() for dept in depts}))
 
+# ---------------------------------------------------------------------------
+# Indian academic taxonomy (display layer): Stream -> Course.
+# Underlying data columns keep the legacy names ('Faculty', 'Department') and
+# values so the trained model cache, cohort CSV and template schema stay
+# compatible; only user-facing labels/values are mapped through these tables.
+# ---------------------------------------------------------------------------
+FACULTY_TO_STREAM = {
+    'Faculty of Science': 'Science',
+    'Faculty of Engineering': 'Engineering & Technology',
+    'Faculty of Computing and IT': 'Computer Applications & IT',
+    'Faculty of Management Sciences': 'Commerce & Management',
+    'Faculty of Arts': 'Arts & Humanities',
+    'Faculty of Social Sciences': 'Social Sciences',
+    'Faculty of Education': 'Education',
+    'Faculty of Medicine': 'Medical & Health Sciences',
+    'Faculty of Pharmacy': 'Pharmacy',
+    'Faculty of Law': 'Law',
+    'Faculty of Agriculture': 'Agriculture',
+    'Faculty of Environmental Sciences': 'Environmental Sciences',
+}
+STREAMS = list(FACULTY_TO_STREAM.values())
+STREAM_TO_FACULTY = {stream: fac for fac, stream in FACULTY_TO_STREAM.items()}
+STREAM_COURSES_MAP = {
+    FACULTY_TO_STREAM[fac]: list(courses) for fac, courses in FACULTY_DEPARTMENTS_MAP.items()
+}
+ALL_COURSES = ALL_DEPARTMENTS
+
 FIVE_YEAR_FACULTIES = {
     'Faculty of Engineering',
     'Faculty of Agriculture',
@@ -111,20 +138,27 @@ FIVE_YEAR_MEDICINE_DEPTS = {
 }
 
 def get_faculty_for_department(dept_name):
-    """Finds parent faculty for any given department."""
+    """Finds the internal faculty value (legacy data schema) for any given course."""
     for fac, depts in FACULTY_DEPARTMENTS_MAP.items():
         if dept_name in depts:
             return fac
     return 'Faculty of Science'
 
-def get_department_max_years(dept_name):
-    """Returns standard undergraduate program duration (4 or 5 years) for a given department."""
-    if not dept_name or dept_name in ("All Departments (Overview)", "All Departments"):
+def get_stream_for_course(course_name):
+    """Finds the academic stream (display name) for any given course."""
+    return FACULTY_TO_STREAM.get(get_faculty_for_department(course_name), 'Science')
+
+def get_course_max_years(course_name):
+    """Returns standard undergraduate program duration (4 or 5 years) for a given course."""
+    if not course_name or course_name in ("All Courses (Overview)", "All Courses", "All Departments (Overview)", "All Departments"):
         return 5
-    fac = get_faculty_for_department(dept_name)
-    if fac in FIVE_YEAR_FACULTIES or dept_name in FIVE_YEAR_MEDICINE_DEPTS:
+    fac = get_faculty_for_department(course_name)
+    if fac in FIVE_YEAR_FACULTIES or course_name in FIVE_YEAR_MEDICINE_DEPTS:
         return 5
     return 4
+
+
+get_department_max_years = get_course_max_years
 
 def load_cached_bundle():
     for p in CACHE_CANDIDATE_PATHS:
@@ -321,14 +355,14 @@ def compute_student_shap(student_dict, artifacts=None, max_features=10):
     
     # Feature display name mapping for student counseling clarity
     friendly_names = {
-        'GPA_num': 'Current GPA',
+        'GPA_num': 'Current GPA (5.0 Scale)',
         'PreviousSemesterGPA': 'Previous Semester GPA',
         'gpa_momentum': 'GPA Velocity / Momentum',
         'AttendanceRate_num': 'Lecture Attendance Rate',
-        'FailedCourses': 'Failed Streams Count',
+        'FailedCourses': 'Failed Subjects (Backlogs)',
         'academic_standing_index': 'Academic Standing Index',
-        'failure_load_ratio': 'Failed Streams to Credit Ratio',
-        'TuitionPaid': 'Tuition Payment Status',
+        'failure_load_ratio': 'Backlog-to-Credit Load Ratio',
+        'TuitionPaid': 'Fee Payment Status',
         'financial_precarity': 'Financial Precarity Index',
         'StudyHoursPerWeek_num': 'Weekly Study Hours',
         'study_effort_score': 'Study Effort Combined Score',
@@ -340,13 +374,17 @@ def compute_student_shap(student_dict, artifacts=None, max_features=10):
         'support_utilization_ratio': 'Support Utilization Ratio',
         'CounsellingVisits': 'Counselling Visits',
         'first_gen_hardship': 'First-Gen Financial Hardship',
-        'CoursesCreditLoad': 'Registered Credit Load',
+        'CoursesCreditLoad': 'Subject Credit Load',
         'YearOfStudy': 'Year of Study',
         'Dependants': 'Number of Dependants',
         'PartTimeJob': 'Has Part-Time Job',
         'LibraryVisitsPerMonth': 'Library Visits per Month',
         'ExtracurricularActivities': 'Extracurricular Activities',
-        'Age_num': 'Student Age'
+        'Age_num': 'Student Age',
+        'EntryMode_clean_UTME': 'Entry Mode: Entrance Exam (UTME)',
+        'EntryMode_clean_Direct Entry': 'Entry Mode: Lateral / Direct Entry',
+        'Housing_clean_Off Campus': 'Housing: Off-Campus / PG',
+        'Housing_clean_On Campus': 'Housing: On-Campus Hostel'
     }
     
     records = []
@@ -501,7 +539,7 @@ def get_sample_dataframe(department=None):
 def evaluate_models_by_year(artifacts=None, department=None, max_year=None):
     """
     Computes comparative performance benchmarks (Accuracy, Recall, Precision, F1, AUC, Brier)
-    partitioned across academic years, scoped to the active department and its degree duration (4 or 5 years).
+    partitioned across academic years, scoped to the active course and its degree duration (4 or 5 years).
     """
     if artifacts is None:
         artifacts = train_suite_models()
@@ -510,11 +548,11 @@ def evaluate_models_by_year(artifacts=None, department=None, max_year=None):
     if 'YearOfStudy' not in df.columns:
         return pd.DataFrame()
 
-    is_dept_scoped = bool(department and department not in ("All Departments (Overview)", "All Departments") and 'Department' in df.columns)
+    is_dept_scoped = bool(department and department not in ("All Courses (Overview)", "All Courses") and 'Department' in df.columns)
     if is_dept_scoped:
         df = df[df['Department'] == department]
 
-    effective_max_year = int(max_year) if max_year is not None else get_department_max_years(department)
+    effective_max_year = int(max_year) if max_year is not None else get_course_max_years(department)
 
     year_results = []
     years_order = sorted([int(y) for y in df['YearOfStudy'].dropna().unique() if str(y).isdigit()])
@@ -545,18 +583,18 @@ def evaluate_models_by_year(artifacts=None, department=None, max_year=None):
         
         if effective_max_year == 4:
             stage_map = {
-                1: "Year 1 (100L) - Freshman Transition",
-                2: "Year 2 (200L) - Core Prerequisite",
-                3: "Year 3 (300L) - Mid-Degree Specialization",
-                4: "Year 4 (400L) - Final Year Project"
+                1: "Year 1 (1st Year) - Foundation Transition",
+                2: "Year 2 (2nd Year) - Core Prerequisite",
+                3: "Year 3 (3rd Year) - Mid-Degree Specialization",
+                4: "Year 4 (4th Year) - Final Year Project"
             }
         else:
             stage_map = {
-                1: "Year 1 (100L) - Freshman Transition",
-                2: "Year 2 (200L) - Core Prerequisite",
-                3: "Year 3 (300L) - Mid-Degree Pivot",
-                4: "Year 4 (400L) - Penultimate / SIWES",
-                5: "Year 5 (500L) - Professional Final"
+                1: "Year 1 (1st Year) - Foundation Transition",
+                2: "Year 2 (2nd Year) - Core Prerequisite",
+                3: "Year 3 (3rd Year) - Mid-Degree Pivot",
+                4: "Year 4 (4th Year) - Penultimate / Internship",
+                5: "Year 5 (5th Year) - Professional Final"
             }
         stage_label = stage_map.get(yr, f"Year {yr}")
         
@@ -578,13 +616,13 @@ def evaluate_models_by_year(artifacts=None, department=None, max_year=None):
 
 def evaluate_models_for_department(artifacts=None, department=None, max_year=None):
     """
-    Returns (eval_dict, y_true, scope_meta) for a specific department (respecting 4- vs 5-year duration)
-    or the global pristine test cohort when department is None / 'All Departments (Overview)'.
+    Returns (eval_dict, y_true, scope_meta) for a specific course (respecting 4- vs 5-year duration)
+    or the global pristine test cohort when course is None / 'All Courses (Overview)'.
     """
     if artifacts is None:
         artifacts = train_suite_models()
 
-    is_dept_scoped = bool(department and department not in ("All Departments (Overview)", "All Departments"))
+    is_dept_scoped = bool(department and department not in ("All Courses (Overview)", "All Courses"))
     if not is_dept_scoped:
         yte = artifacts['data']['test_data']['y_test']
         return artifacts['eval'], yte, {
@@ -595,7 +633,7 @@ def evaluate_models_for_department(artifacts=None, department=None, max_year=Non
         }
 
     df = artifacts['data']['df']
-    effective_max_year = int(max_year) if max_year is not None else get_department_max_years(department)
+    effective_max_year = int(max_year) if max_year is not None else get_course_max_years(department)
 
     df_dept = df[df['Department'] == department].copy()
     if 'YearOfStudy' in df_dept.columns:
@@ -665,7 +703,7 @@ def assign_recommendation(row_dict):
     
     tuition = str(row_dict.get('TuitionPaid', 'Paid')).lower().strip()
     if tuition in ['unpaid', '0', '0.0', 'false', 'no']:
-        return "Financial Precarity Alert: Facilitate bursary / work-study intervention for unpaid tuition."
+        return "Financial Precarity Alert: Facilitate fee waiver / scholarship or work-study support for unpaid fees."
     
     att = float(row_dict.get('AttendanceRate_num', row_dict.get('AttendanceRate', 70.0)))
     if att < 40.0:
@@ -682,9 +720,20 @@ def assign_recommendation(row_dict):
     gpa = float(row_dict.get('GPA_num', row_dict.get('GPA', 3.0)))
     failed = float(row_dict.get('FailedCourses', 0.0))
     if gpa < 2.0 or failed >= 2.0:
-        return "Academic Crisis: Schedule emergency advising & stream reduction/recovery plan."
+        return "Academic Crisis: Schedule emergency advising & backlog recovery / workload reduction plan."
     else:
         return "Urgent Outreach: Severe multidimensional attrition risk. Priority triage check-in."
+
+
+def format_recommendation_display(text):
+    """Maps legacy cached intervention strings to Indian-familiar academic terminology for display."""
+    if not isinstance(text, str):
+        return text
+    return (
+        text.replace("bursary / work-study intervention for unpaid tuition", "fee waiver / scholarship or work-study support for unpaid fees")
+        .replace("course reduction/recovery plan", "backlog recovery / workload reduction plan")
+        .replace("stream reduction/recovery plan", "backlog recovery / workload reduction plan")
+    )
 
 def _extract_num(val, default=0.0, is_k=False):
     if pd.isna(val):

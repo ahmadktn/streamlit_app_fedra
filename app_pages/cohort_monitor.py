@@ -16,7 +16,8 @@ from fedra_app.pipeline import (
     FACULTY_TO_STREAM,
     ALL_COURSES,
     get_stream_for_course,
-    get_course_max_years
+    get_course_max_years,
+    format_recommendation_display
 )
 from fedra_app.visualizations import (
     plot_cohort_risk_histogram,
@@ -121,7 +122,7 @@ with st.container(horizontal=True):
     st.metric("Total Enrolled Cohort", f"{total_students:,}", f"Scope: {scope_label}", border=True)
     st.metric("At-Risk Students Flagged", f"{at_risk_count:,}", f"{at_risk_pct:.1f}% of cohort", delta_color="inverse", border=True)
     st.metric("Critical Priority Alerts", f"{critical_count:,}", f"{critical_pct:.1f}% critical", delta_color="inverse", border=True)
-    st.metric("Cohort Average GPA", f"{avg_gpa:.2f} / 5.0", "5.0 CGPA Scale", border=True)
+    st.metric("Cohort Average GPA", f"{avg_gpa:.2f} / 5.0", "5.0 GPA Scale (Cohort)", border=True)
 
 st.divider()
 
@@ -231,20 +232,30 @@ with st.container(border=True):
     ]
     # Filter columns that exist
     actual_cols = [c for c in display_cols if c in filtered_df.columns]
+    queue_df = filtered_df[actual_cols].head(500).copy()
+    if 'Faculty' in queue_df.columns:
+        queue_df['Faculty'] = queue_df['Faculty'].map(FACULTY_TO_STREAM).fillna(queue_df['Faculty'])
+    if 'Actionable_Recommendation' in queue_df.columns:
+        queue_df['Actionable_Recommendation'] = queue_df['Actionable_Recommendation'].map(format_recommendation_display)
     
     st.dataframe(
-        filtered_df[actual_cols].head(500),
+        queue_df,
         column_config={
+            "Faculty": "Academic Stream",
+            "Department": "Course / Program",
             "Risk_Score_Pct": st.column_config.ProgressColumn(
                 "Risk probability",
                 format="%.1f%%",
                 min_value=0.0,
                 max_value=100.0,
             ),
-            "GPA": st.column_config.NumberColumn("Current GPA", format="%.2f"),
+            "GPA": st.column_config.NumberColumn("Current GPA (5.0)", format="%.2f"),
+            "PreviousSemesterGPA": st.column_config.NumberColumn("Prev Sem GPA", format="%.2f"),
             "GPA_Momentum": st.column_config.NumberColumn("Δ GPA Velocity", format="%+.2f"),
             "AttendanceRate": st.column_config.NumberColumn("Attendance", format="%.1f%%"),
-            "YearOfStudy": st.column_config.TextColumn("Year")
+            "YearOfStudy": st.column_config.TextColumn("Year"),
+            "TuitionPaid": st.column_config.TextColumn("Fee Status"),
+            "Actionable_Recommendation": st.column_config.TextColumn("Recommended Intervention")
         },
         width='stretch',
         hide_index=True
