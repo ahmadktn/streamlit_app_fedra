@@ -154,7 +154,7 @@ with tab_outcomes:
                 "Mean_Prev_GPA": st.column_config.NumberColumn("Prev GPA", format="%.2f"),
                 "Mean_Momentum": st.column_config.NumberColumn("GPA Momentum (Δ)", format="%+.2f"),
                 "Mean_Attendance": st.column_config.NumberColumn("Attendance (%)", format="%.1f%%"),
-                "Failed_Courses": st.column_config.NumberColumn("Avg Failed Courses", format="%.2f")
+                "Failed_Courses": st.column_config.NumberColumn("Avg Failed Streams", format="%.2f")
             },
             hide_index=True,
             use_container_width=True

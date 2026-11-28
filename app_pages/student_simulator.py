@@ -98,7 +98,7 @@ with col_input:
             inp_prev_gpa = st.slider("Previous semester GPA", 0.0, 5.0, float(def_prev_gpa), step=0.05)
             inp_att = st.slider("Lecture attendance rate (%)", 10.0, 100.0, float(def_att), step=1.0)
         with c4:
-            inp_failed = st.number_input("Failed courses registered", 0, 8, int(def_failed))
+            inp_failed = st.number_input("Failed streams registered", 0, 8, int(def_failed))
             inp_study = st.slider("Weekly independent study hours", 0, 50, int(def_study))
             inp_dist = st.number_input("Commute distance from home (km)", 0, 600, int(def_dist), step=20)
             inp_mentor = st.slider("Mentoring sessions attended", 0, 12, int(def_mentor))

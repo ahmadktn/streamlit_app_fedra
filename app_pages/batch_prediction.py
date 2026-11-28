@@ -110,7 +110,7 @@ with st.container(border=True):
             - `PreviousSemesterGPA`: Prior term GPA on 5.0 scale (e.g. `3.20`)
             - `AttendanceRate`: Class attendance percentage `0`–`100` (e.g. `85.0` or `85%`)
             - `StudyHoursPerWeek`: Weekly independent study hours (e.g. `15`)
-            - `FailedCourses`: Number of registered courses failed (e.g. `0`, `2`)
+            - `FailedCourses`: Number of registered streams failed (e.g. `0`, `2`)
             - `CoursesCreditLoad`: Total credit unit load (e.g. `18`)
             - `MentoringSessionsAttended`: Peer/faculty mentoring sessions (e.g. `2`)
             - `CounsellingVisits`: Institutional guidance visits (e.g. `0`)
@@ -178,7 +178,7 @@ if 'batch_df_raw' in st.session_state:
     with st.container(border=True):
         st.subheader("Department Isolation & Focus Analysis", anchor=False)
         st.markdown(
-            "Different departments possess distinct grading curves, course credit loads, and dropout dynamics. "
+            "Different departments possess distinct grading curves, stream credit loads, and dropout dynamics. "
             "To isolate departmental risk profiles and avoid confounding effects across disparate programs, "
             "select **one department at a time** below for dedicated analysis, triage, and targeted export."
         )

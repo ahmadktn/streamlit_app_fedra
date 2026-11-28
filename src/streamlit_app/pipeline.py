@@ -325,9 +325,9 @@ def compute_student_shap(student_dict, artifacts=None, max_features=10):
         'PreviousSemesterGPA': 'Previous Semester GPA',
         'gpa_momentum': 'GPA Velocity / Momentum',
         'AttendanceRate_num': 'Lecture Attendance Rate',
-        'FailedCourses': 'Failed Courses Count',
+        'FailedCourses': 'Failed Streams Count',
         'academic_standing_index': 'Academic Standing Index',
-        'failure_load_ratio': 'Failed Courses to Credit Ratio',
+        'failure_load_ratio': 'Failed Streams to Credit Ratio',
         'TuitionPaid': 'Tuition Payment Status',
         'financial_precarity': 'Financial Precarity Index',
         'StudyHoursPerWeek_num': 'Weekly Study Hours',
@@ -682,7 +682,7 @@ def assign_recommendation(row_dict):
     gpa = float(row_dict.get('GPA_num', row_dict.get('GPA', 3.0)))
     failed = float(row_dict.get('FailedCourses', 0.0))
     if gpa < 2.0 or failed >= 2.0:
-        return "Academic Crisis: Schedule emergency advising & course reduction/recovery plan."
+        return "Academic Crisis: Schedule emergency advising & stream reduction/recovery plan."
     else:
         return "Urgent Outreach: Severe multidimensional attrition risk. Priority triage check-in."
 
