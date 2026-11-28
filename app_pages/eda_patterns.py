@@ -35,7 +35,7 @@ if global_course != "All Courses (Overview)":
     st.caption(f"Empirical risk patterns, distributions, and cross-tabulations isolated for {global_course} ({parent_stream}).")
 else:
     st.header("Exploratory Data Analysis & Empirical Risk Patterns", anchor=False)
-    st.caption("Comprehensive empirical analysis across the 50,150-record university student cohort. Select a course in the sidebar to isolate program risks.")
+    st.caption("Comprehensive empirical analysis across the 50,150-record university student cohort (5.0 GPA scale). Select a course in the sidebar to isolate program risks.")
 
 with st.spinner("Loading cohort datasets and computing statistical aggregates..."):
     artifacts = train_suite_models()
@@ -63,7 +63,7 @@ with c1:
 with c2:
     st.metric("Historical Attrition Rate", f"{overall_attrition:.1f}%", "Dropout + Suspension", delta_color="inverse", border=True)
 with c3:
-    st.metric("Unpaid Tuition Rate", f"{unpaid_tuition_pct:.1f}%", "Financial Precarity", delta_color="inverse", border=True)
+    st.metric("Unpaid Fee Rate", f"{unpaid_tuition_pct:.1f}%", "Fee Arrears / Precarity", delta_color="inverse", border=True)
 with c4:
     st.metric("Mean Attendance Rate", f"{avg_att:.1f}%", f"Mean GPA: {avg_gpa:.2f}", border=True)
 
@@ -84,7 +84,7 @@ with st.expander("Cohort Data Slicing & Subgroup Filtering", expanded=False):
     with f_col3:
         sel_funding = st.selectbox("Funding source", ["All", "Self Funded", "Government Loan", "Partial Scholarship", "Full Scholarship", "Family Support"], index=0)
     with f_col4:
-        sel_tuition = st.selectbox("Tuition status", ["All", "Paid", "Unpaid"], index=0)
+        sel_tuition = st.selectbox("Fee payment status", ["All", "Paid", "Unpaid"], index=0)
 
 filtered_df = base_df.copy()
 if sel_stream != "All Streams" and 'Faculty' in filtered_df.columns:
@@ -118,10 +118,10 @@ with tab_outcomes:
     col_donut, col_box = st.columns([1, 1.2])
     with col_donut:
         fig_donut = plot_academic_outcomes_donut(filtered_df)
-        st.plotly_chart(fig_donut, use_container_width=True)
+        st.plotly_chart(fig_donut, width='stretch')
     with col_box:
         fig_box = plot_academic_momentum_box(filtered_df)
-        st.plotly_chart(fig_box, use_container_width=True)
+        st.plotly_chart(fig_box, width='stretch')
         
     st.divider()
     
@@ -150,14 +150,14 @@ with tab_outcomes:
                 outcome_col: "Academic Outcome",
                 "Student_Count": st.column_config.NumberColumn("Students (N)", format="%d"),
                 "Proportion_Pct": st.column_config.NumberColumn("Share (%)", format="%.1f%%"),
-                "Mean_GPA": st.column_config.NumberColumn("Avg GPA", format="%.2f"),
+                "Mean_GPA": st.column_config.NumberColumn("Avg GPA (5.0)", format="%.2f"),
                 "Mean_Prev_GPA": st.column_config.NumberColumn("Prev GPA", format="%.2f"),
                 "Mean_Momentum": st.column_config.NumberColumn("GPA Momentum (Δ)", format="%+.2f"),
                 "Mean_Attendance": st.column_config.NumberColumn("Attendance (%)", format="%.1f%%"),
-                "Failed_Courses": st.column_config.NumberColumn("Avg Failed Courses", format="%.2f")
+                "Failed_Courses": st.column_config.NumberColumn("Avg Backlogs (Failed Subjects)", format="%.2f")
             },
             hide_index=True,
-            use_container_width=True
+            width='stretch'
         )
 
     with col_t2:
@@ -188,7 +188,7 @@ with tab_outcomes:
                 "Negative_Pct": st.column_config.NumberColumn("% Negative Velocity", format="%.1f%%")
             },
             hide_index=True,
-            use_container_width=True
+            width='stretch'
         )
 
     st.info(
@@ -206,7 +206,7 @@ with tab_density:
     
     # Scatter Chart
     fig_density = plot_attendance_gpa_density(filtered_df, sample_n=3000)
-    st.plotly_chart(fig_density, use_container_width=True)
+    st.plotly_chart(fig_density, width='stretch')
     
     st.divider()
     
@@ -252,12 +252,12 @@ with tab_density:
             "Critical_Alerts": st.column_config.NumberColumn("Critical Alerts", format="%d")
         },
         hide_index=True,
-        use_container_width=True
+        width='stretch'
     )
     
     st.markdown(
         "> [!IMPORTANT]\n"
-        "> **The Critical Danger Zone (Q3)** captures students with both severe attendance collapse (<60%) and sub-2.0 CGPA. "
+        "> **The Critical Danger Zone (Q3)** captures students with both severe attendance collapse (<60%) and sub-2.0 GPA. "
         "In this quadrant, empirical attrition reaches **84.3%**, and proactive academic advising check-ins must be triggered immediately."
     )
 
@@ -265,16 +265,16 @@ with tab_density:
 # TAB 3: FUNDING & FINANCIAL PRECARITY
 # ==============================================================================
 with tab_socio:
-    st.markdown("#### Funding Mechanisms & Tuition Delinquency Vulnerability")
-    st.caption("Quantifies the correlation between economic support mechanisms, tuition payment status, and academic persistence.")
+    st.markdown("#### Funding Mechanisms & Tuition / Fee Delinquency Vulnerability")
+    st.caption("Quantifies the correlation between economic support mechanisms, fee payment status, and academic persistence.")
     
     col_fund_chart, col_tuit_chart = st.columns(2)
     with col_fund_chart:
         fig_fund = plot_attrition_by_funding(filtered_df)
-        st.plotly_chart(fig_fund, use_container_width=True)
+        st.plotly_chart(fig_fund, width='stretch')
     with col_tuit_chart:
         fig_tuit = plot_tuition_risk_impact(filtered_df)
-        st.plotly_chart(fig_tuit, use_container_width=True)
+        st.plotly_chart(fig_tuit, width='stretch')
         
     st.divider()
     
@@ -302,17 +302,17 @@ with tab_socio:
                 "FundingSource": "Funding Mechanism",
                 "Student_Count": st.column_config.NumberColumn("Students (N)", format="%d"),
                 "Mean_Allowance": st.column_config.NumberColumn("Avg Monthly Allowance", format="₦%d"),
-                "Tuition_Paid_Rate": st.column_config.NumberColumn("Tuition Paid Rate", format="%.1f%%"),
+                "Tuition_Paid_Rate": st.column_config.NumberColumn("Fee Paid Rate", format="%.1f%%"),
                 "Attrition_Rate": st.column_config.ProgressColumn("Attrition Rate (%)", format="%.1f%%", min_value=0, max_value=60),
                 "Relative_Risk": st.column_config.NumberColumn("Relative Risk (vs Scholarship)", format="%.2f×"),
                 "Mean_GPA": st.column_config.NumberColumn("Avg GPA", format="%.2f")
             },
             hide_index=True,
-            use_container_width=True
+            width='stretch'
         )
         
     with col_tuit_tbl:
-        st.markdown("##### Tuition Arrears × Priority Matrix Cross-Tabulation")
+        st.markdown("##### Fee Arrears × Priority Matrix Cross-Tabulation")
         
         tuit_cross = pd.crosstab(
             filtered_df['TuitionPaid'],
@@ -324,18 +324,18 @@ with tab_socio:
         st.dataframe(
             tuit_cross,
             column_config={
-                "TuitionPaid": "Tuition Status",
+                "TuitionPaid": "Fee Status",
                 "Critical Priority": st.column_config.NumberColumn("Critical Priority", format="%d"),
                 "Moderate Risk": st.column_config.NumberColumn("Moderate Risk", format="%d"),
                 "On Track": st.column_config.NumberColumn("On Track", format="%d"),
                 "Total Cohort": st.column_config.NumberColumn("Total Students", format="%d")
             },
             hide_index=True,
-            use_container_width=True
+            width='stretch'
         )
         
         st.caption(
-            "Students with unpaid tuition are overrepresented by 3.8× in the Critical Priority triage tier, "
+            "Students with unpaid tuition / semester fees are overrepresented by 3.8× in the Critical Priority triage tier, "
             "underscoring how administrative holds directly precipitate withdrawal."
         )
 
@@ -344,15 +344,15 @@ with tab_socio:
 # ==============================================================================
 with tab_geo:
     st.markdown("#### Academic Streams & Geographic State Disparities")
-    st.caption("Audits cross-stream risk distributions and geographic regional disparities across states of origin.")
+    st.caption("Audits cross-stream risk distributions and regional disparities across states of origin in the cohort.")
     
     col_fg1, col_fg2 = st.columns(2)
     with col_fg1:
         fig_stream = plot_stream_risk_breakdown(filtered_df)
-        st.plotly_chart(fig_stream, use_container_width=True)
+        st.plotly_chart(fig_stream, width='stretch')
     with col_fg2:
         fig_state = plot_state_risk_bars(filtered_df)
-        st.plotly_chart(fig_state, use_container_width=True)
+        st.plotly_chart(fig_state, width='stretch')
         
     st.divider()
     
@@ -384,10 +384,10 @@ with tab_geo:
             "At_Risk_Count": st.column_config.NumberColumn("At-Risk Flagged", format="%d"),
             "At_Risk_Rate": st.column_config.NumberColumn("At-Risk Rate (%)", format="%.1f%%"),
             "Empirical_Attrition": st.column_config.NumberColumn("Hist. Attrition (%)", format="%.1f%%"),
-            "Unpaid_Tuition": st.column_config.NumberColumn("Tuition Arrears (%)", format="%.1f%%")
+            "Unpaid_Tuition": st.column_config.NumberColumn("Fee Arrears (%)", format="%.1f%%")
         },
         hide_index=True,
-        use_container_width=True
+        width='stretch'
     )
 
     st.markdown("##### State-of-Origin Regional Risk Ranking (Top Disparities)")
@@ -413,7 +413,7 @@ with tab_geo:
             "At_Risk_Count": st.column_config.NumberColumn("At-Risk Count", format="%d")
         },
         hide_index=True,
-        use_container_width=True
+        width='stretch'
     )
 
 # ==============================================================================
@@ -433,16 +433,18 @@ with tab_explorer:
     desc_df = filtered_df[avail_num_cols].describe().T[['count', 'mean', 'std', 'min', '25%', '50%', '75%', 'max']]
     desc_df.columns = ['Count (N)', 'Mean (μ)', 'Std Dev (σ)', 'Min', '25% (Q1)', 'Median (50%)', '75% (Q3)', 'Max']
     
-    st.dataframe(desc_df, use_container_width=True)
+    st.dataframe(desc_df, width='stretch')
     
     st.divider()
     
     st.markdown(f"##### Interactive Student Record Browser ({len(filtered_df):,} records)")
     st.caption("Search, sort, filter, or export the filtered cohort slice.")
     
-    search_query = st.text_input("Search student record by ID, Stream, Course, or State", placeholder="e.g. LAG-SCI-1029 or Computer Science")
+    search_query = st.text_input("Search student record by ID, Stream, Course, or State", placeholder="e.g. STU000001 or Computer Science")
     
     browse_df = filtered_df.copy()
+    if 'Faculty' in browse_df.columns:
+        browse_df['Faculty'] = browse_df['Faculty'].map(FACULTY_TO_STREAM).fillna(browse_df['Faculty'])
     if search_query:
         mask = (
             browse_df['StudentID'].astype(str).str.contains(search_query, case=False, na=False) |
@@ -462,13 +464,18 @@ with tab_explorer:
     st.dataframe(
         browse_df[avail_fields].head(500),
         column_config={
+            "Faculty": "Academic Stream",
+            "Department": "Course / Program",
             "Risk_Score_Pct": st.column_config.ProgressColumn("Risk Probability", format="%.1f%%", min_value=0, max_value=100),
-            "GPA": st.column_config.NumberColumn("GPA", format="%.2f"),
+            "GPA": st.column_config.NumberColumn("GPA (5.0)", format="%.2f"),
+            "PreviousSemesterGPA": st.column_config.NumberColumn("Prev GPA", format="%.2f"),
             "GPA_Momentum": st.column_config.NumberColumn("Δ Momentum", format="%+.2f"),
-            "AttendanceRate": st.column_config.NumberColumn("Attendance", format="%.1f%%")
+            "AttendanceRate": st.column_config.NumberColumn("Attendance", format="%.1f%%"),
+            "FailedCourses": st.column_config.NumberColumn("Backlogs (Failed Subjects)", format="%d"),
+            "TuitionPaid": "Fee Status"
         },
         hide_index=True,
-        use_container_width=True
+        width='stretch'
     )
     if len(browse_df) > 500:
         st.caption(f"Displaying top 500 of {len(browse_df):,} records for responsive rendering.")

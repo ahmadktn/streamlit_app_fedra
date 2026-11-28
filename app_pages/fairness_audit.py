@@ -78,7 +78,7 @@ with st.container(border=True):
     col_fd_c, col_fd_t = st.columns([1.2, 1])
     with col_fd_c:
         fig_disp = plot_fairness_disparity_bars(sr_a, sr_b, tpr_a, tpr_b, lbl_a, lbl_b)
-        st.plotly_chart(fig_disp, use_container_width=True)
+        st.plotly_chart(fig_disp, width='stretch')
         
     with col_fd_t:
         st.markdown("**Subgroup Fairness Metric Matrix**")
@@ -110,9 +110,9 @@ with st.container(border=True):
                 'TPR (Recall)': f"{eod:.4f} (EOD)"
             }
         ])
-        st.dataframe(matrix_df, hide_index=True, use_container_width=True)
+        st.dataframe(matrix_df, hide_index=True, width='stretch')
         st.caption(
-            f"Regulatory standards (EEOC 80% four-fifths rule) require disparity $\\le 0.05$. "
+            f"Standard fairness benchmarks (international 80% four-fifths rule) require disparity $\\le 0.05$. "
             f"Current DPD is {'compliant' if dpd <= 0.05 else 'disparate'} and EOD is {'compliant' if eod <= 0.05 else 'disparate'}."
         )
 
@@ -138,7 +138,7 @@ with st.container(border=True):
 
     with col_after:
         fig_mit = plot_mitigation_impact(dpd, eod, f1_base, dpd_m, eod_m, f1_m)
-        st.plotly_chart(fig_mit, use_container_width=True)
+        st.plotly_chart(fig_mit, width='stretch')
         
     st.divider()
     st.markdown("##### Pre- vs. Post-Mitigation Policy Trade-Off Table")
@@ -163,7 +163,7 @@ with st.container(border=True):
             'Fairness Compliance': 'Compliant (<=0.05)'
         }
     ])
-    st.dataframe(tradeoff_df, hide_index=True, use_container_width=True)
+    st.dataframe(tradeoff_df, hide_index=True, width='stretch')
     st.caption("Post-processing calibration equalizes selection rates while retaining over 98% of baseline model diagnostic utility.")
 
 

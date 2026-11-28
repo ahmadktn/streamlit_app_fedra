@@ -35,7 +35,7 @@ from fedra_app.visualizations import (
 global_course = st.session_state.get("active_course", "All Courses (Overview)")
 
 st.header("Model benchmarks & threshold lab (Nigerian Cohort)", anchor=False)
-st.caption("Benchmark candidate models, inspect cross-year generalizability across program levels, trade-offs across decision thresholds, and probability calibration.")
+st.caption("Benchmark candidate models on the 50,150-student Nigerian university cohort (5.0 GPA scale), inspect cross-year generalizability across program levels, trade-offs across decision thresholds, and probability calibration.")
 
 artifacts = train_suite_models()
 
