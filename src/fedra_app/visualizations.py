@@ -5,6 +5,8 @@ import plotly.express as px
 from sklearn.metrics import roc_curve, precision_recall_curve, average_precision_score
 from sklearn.calibration import calibration_curve
 
+from .pipeline import FACULTY_TO_STREAM
+
 # Global sleek design palette
 COLOR_PRIMARY = "#1e40af"   # Deep Indigo
 COLOR_SECONDARY = "#3b82f6" # Bright Blue
@@ -210,32 +212,33 @@ def plot_attrition_by_funding(df):
     return fig
 
 
-def plot_faculty_risk_breakdown(df):
-    """Faculty attrition risk ranking bar chart."""
+def plot_stream_risk_breakdown(df):
+    """Academic stream attrition risk ranking bar chart."""
     risk_col = 'Risk_Score_Pct' if 'Risk_Score_Pct' in df.columns else None
     if risk_col:
-        fac = df.groupby('Faculty')[risk_col].mean().sort_values(ascending=True)
-        title_text = "Mean Predicted Attrition Risk (%) by University Faculty"
+        stream = df.groupby('Faculty')[risk_col].mean().sort_values(ascending=True)
+        title_text = "Mean Predicted Attrition Risk (%) by Academic Stream"
         x_title = "Average Risk Score (%)"
     else:
-        fac = df.groupby('Faculty')['Actual_Attrition'].mean().sort_values(ascending=True) * 100
-        title_text = "Empirical Attrition Rate (%) by Faculty"
+        stream = df.groupby('Faculty')['Actual_Attrition'].mean().sort_values(ascending=True) * 100
+        title_text = "Empirical Attrition Rate (%) by Stream"
         x_title = "Attrition Rate (%)"
+    stream.index = [FACULTY_TO_STREAM.get(f, f) for f in stream.index]
         
-    colors = ['#ef4444' if v >= 50 else ('#f59e0b' if v >= 35 else '#3b82f6') for v in fac.values]
+    colors = ['#ef4444' if v >= 50 else ('#f59e0b' if v >= 35 else '#3b82f6') for v in stream.values]
     
     fig = go.Figure(go.Bar(
-        x=fac.values,
-        y=fac.index,
+        x=stream.values,
+        y=stream.index,
         orientation='h',
         marker=dict(color=colors, line=dict(color='#ffffff', width=1)),
-        text=[f"{v:.1f}%" for v in fac.values],
+        text=[f"{v:.1f}%" for v in stream.values],
         textposition='outside',
         hovertemplate="<b>%{y}</b><br>Risk: %{x:.1f}%<extra></extra>"
     ))
     
     apply_sleek_layout(fig, title=title_text, height=440, show_legend=False)
-    fig.update_xaxes(title=x_title, range=[0, max(fac.values) * 1.25])
+    fig.update_xaxes(title=x_title, range=[0, max(stream.values) * 1.25])
     return fig
 
 
@@ -718,31 +721,32 @@ def plot_batch_priority_donut(df):
     return fig
 
 
-def plot_batch_faculty_bars(df):
-    """Bar chart ranking average risk by faculty for the uploaded batch."""
+def plot_batch_stream_bars(df):
+    """Bar chart ranking average risk by academic stream for the uploaded batch."""
     if 'Faculty' not in df.columns:
         return None
         
-    fac_summary = df.groupby('Faculty').agg(
+    stream_summary = df.groupby('Faculty').agg(
         Mean_Risk=('Risk_Score_Pct', 'mean'),
         Students=('StudentID', 'count')
     ).reset_index().sort_values(by='Mean_Risk', ascending=True)
+    stream_summary['Faculty'] = stream_summary['Faculty'].map(lambda f: FACULTY_TO_STREAM.get(f, f))
     
     fig = go.Figure(go.Bar(
-        x=fac_summary['Mean_Risk'],
-        y=fac_summary['Faculty'],
+        x=stream_summary['Mean_Risk'],
+        y=stream_summary['Faculty'],
         orientation='h',
         marker=dict(
-            color=fac_summary['Mean_Risk'],
+            color=stream_summary['Mean_Risk'],
             colorscale=[[0, '#10b981'], [0.4, '#3b82f6'], [0.7, '#f59e0b'], [1.0, '#ef4444']],
             showscale=False
         ),
-        text=[f"{v:.1f}% ({s} stu)" for v, s in zip(fac_summary['Mean_Risk'], fac_summary['Students'])],
+        text=[f"{v:.1f}% ({s} stu)" for v, s in zip(stream_summary['Mean_Risk'], stream_summary['Students'])],
         textposition='outside',
-        hovertemplate="Faculty: %{y}<br>Mean Risk: %{x:.1f}%<extra></extra>"
+        hovertemplate="Stream: %{y}<br>Mean Risk: %{x:.1f}%<extra></extra>"
     ))
     
-    apply_sleek_layout(fig, title="Mean Risk Score by Faculty (Batch)", height=max(280, len(fac_summary) * 32))
+    apply_sleek_layout(fig, title="Mean Risk Score by Stream (Batch)", height=max(280, len(stream_summary) * 32))
     fig.update_xaxes(title="Average Dropout Probability (%)", range=[0, 105])
     fig.update_yaxes(title="")
     return fig
@@ -785,7 +789,7 @@ def plot_year_performance_comparison(df_years, department=None):
     ))
     
     max_yr = int(df_years['Year'].max())
-    scope_prefix = f"{department}: " if department and department not in ("All Departments (Overview)", "All Departments") else ""
+    scope_prefix = f"{department}: " if department and department not in ("All Courses (Overview)", "All Courses") else ""
     fig.update_layout(barmode='group')
     apply_sleek_layout(fig, title=f"{scope_prefix}Comparative Model Metrics Across Academic Years (Years 1 to {max_yr})", height=400)
     fig.update_yaxes(title="Metric Score (%)", range=[0, 115])
@@ -793,42 +797,42 @@ def plot_year_performance_comparison(df_years, department=None):
     return fig
 
 
-def plot_department_risk_bars(df, selected_dept=None, max_departments=12):
-    """Bar chart ranking departments by mean risk, highlighting the selected department if given."""
+def plot_course_risk_bars(df, selected_course=None, max_courses=12):
+    """Bar chart ranking courses by mean risk, highlighting the selected course if given."""
     if 'Department' not in df.columns:
         return None
         
-    dept_summary = df.groupby('Department').agg(
+    course_summary = df.groupby('Department').agg(
         Mean_Risk=('Risk_Score_Pct', 'mean'),
         Students=('StudentID', 'count')
     ).reset_index().sort_values(by='Mean_Risk', ascending=True)
     
-    if len(dept_summary) > max_departments and selected_dept is not None and selected_dept in dept_summary['Department'].values:
-        sel_row = dept_summary[dept_summary['Department'] == selected_dept]
-        others = dept_summary[dept_summary['Department'] != selected_dept].tail(max_departments - 1)
-        dept_summary = pd.concat([others, sel_row]).drop_duplicates().sort_values(by='Mean_Risk', ascending=True)
-    elif len(dept_summary) > max_departments:
-        dept_summary = dept_summary.tail(max_departments)
+    if len(course_summary) > max_courses and selected_course is not None and selected_course in course_summary['Department'].values:
+        sel_row = course_summary[course_summary['Department'] == selected_course]
+        others = course_summary[course_summary['Department'] != selected_course].tail(max_courses - 1)
+        course_summary = pd.concat([others, sel_row]).drop_duplicates().sort_values(by='Mean_Risk', ascending=True)
+    elif len(course_summary) > max_courses:
+        course_summary = course_summary.tail(max_courses)
         
     colors = []
-    for d in dept_summary['Department']:
-        if selected_dept and d == selected_dept:
+    for d in course_summary['Department']:
+        if selected_course and d == selected_course:
             colors.append('#f59e0b')
         else:
             colors.append('#3b82f6')
             
     fig = go.Figure(go.Bar(
-        x=dept_summary['Mean_Risk'],
-        y=dept_summary['Department'],
+        x=course_summary['Mean_Risk'],
+        y=course_summary['Department'],
         orientation='h',
         marker=dict(color=colors),
-        text=[f"{v:.1f}% ({s} stu)" for v, s in zip(dept_summary['Mean_Risk'], dept_summary['Students'])],
+        text=[f"{v:.1f}% ({s} stu)" for v, s in zip(course_summary['Mean_Risk'], course_summary['Students'])],
         textposition='outside',
-        hovertemplate="Department: %{y}<br>Mean Risk: %{x:.1f}%<extra></extra>"
+        hovertemplate="Course: %{y}<br>Mean Risk: %{x:.1f}%<extra></extra>"
     ))
     
-    title_text = f"Department Risk Comparison (Highlighted: {selected_dept})" if selected_dept else "Department Mean Risk Ranking"
-    apply_sleek_layout(fig, title=title_text, height=max(300, len(dept_summary) * 32))
+    title_text = f"Course Risk Comparison (Highlighted: {selected_course})" if selected_course else "Course Mean Risk Ranking"
+    apply_sleek_layout(fig, title=title_text, height=max(300, len(course_summary) * 32))
     fig.update_xaxes(title="Average Dropout Probability (%)", range=[0, 105])
     fig.update_yaxes(title="")
     return fig

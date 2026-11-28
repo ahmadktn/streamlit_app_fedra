@@ -10,32 +10,32 @@ if src_path not in sys.path:
 
 from fedra_app.pipeline import (
     train_suite_models,
-    FACULTIES,
-    STATES,
-    FACULTY_DEPARTMENTS_MAP,
-    ALL_DEPARTMENTS,
-    get_faculty_for_department
+    STREAMS,
+    STREAM_COURSES_MAP,
+    STREAM_TO_FACULTY,
+    FACULTY_TO_STREAM,
+    get_stream_for_course
 )
 from fedra_app.visualizations import (
     plot_academic_outcomes_donut,
     plot_academic_momentum_box,
     plot_attendance_gpa_density,
     plot_attrition_by_funding,
-    plot_faculty_risk_breakdown,
+    plot_stream_risk_breakdown,
     plot_state_risk_bars,
     plot_tuition_risk_impact
 )
 
-# Synchronize with global sidebar department scope
-global_dept = st.session_state.get("active_department", "All Departments (Overview)")
+# Synchronize with global sidebar course scope
+global_course = st.session_state.get("active_course", "All Courses (Overview)")
 
-if global_dept != "All Departments (Overview)":
-    parent_fac = get_faculty_for_department(global_dept)
-    st.header(f"Exploratory Data Analysis: {global_dept}", anchor=False)
-    st.caption(f"Empirical risk patterns, distributions, and cross-tabulations isolated for {global_dept} ({parent_fac}).")
+if global_course != "All Courses (Overview)":
+    parent_stream = get_stream_for_course(global_course)
+    st.header(f"Exploratory Data Analysis: {global_course}", anchor=False)
+    st.caption(f"Empirical risk patterns, distributions, and cross-tabulations isolated for {global_course} ({parent_stream}).")
 else:
     st.header("Exploratory Data Analysis & Empirical Risk Patterns", anchor=False)
-    st.caption("Comprehensive empirical analysis across the 50,150 Nigerian university student cohort. Select a department in the sidebar to isolate program risks.")
+    st.caption("Comprehensive empirical analysis across the 50,150-record university student cohort. Select a course in the sidebar to isolate program risks.")
 
 with st.spinner("Loading cohort datasets and computing statistical aggregates..."):
     artifacts = train_suite_models()
@@ -43,8 +43,8 @@ with st.spinner("Loading cohort datasets and computing statistical aggregates...
 df = artifacts['data']['df'].copy()
 
 # Initial scoping from global sidebar
-if global_dept != "All Departments (Overview)" and 'Department' in df.columns:
-    base_df = df[df['Department'] == global_dept].copy()
+if global_course != "All Courses (Overview)" and 'Department' in df.columns:
+    base_df = df[df['Department'] == global_course].copy()
 else:
     base_df = df.copy()
 
@@ -55,7 +55,7 @@ unpaid_tuition_pct = (base_df['TuitionPaid'].astype(str).str.lower().isin(['unpa
 avg_gpa = float(base_df['GPA'].mean()) if total_cohort > 0 else 0.0
 avg_att = float(base_df['AttendanceRate'].mean()) if total_cohort > 0 else 0.0
 
-scope_label = global_dept if global_dept != "All Departments (Overview)" else "All Departments"
+scope_label = global_course if global_course != "All Courses (Overview)" else "All Courses"
 
 c1, c2, c3, c4 = st.columns(4)
 with c1:
@@ -73,12 +73,12 @@ st.divider()
 with st.expander("Cohort Data Slicing & Subgroup Filtering", expanded=False):
     f_col1, f_col2, f_col3, f_col4 = st.columns(4)
     with f_col1:
-        default_fac_idx = 0
-        if global_dept != "All Departments (Overview)":
-            p_fac = get_faculty_for_department(global_dept)
-            if p_fac in FACULTIES:
-                default_fac_idx = FACULTIES.index(p_fac) + 1
-        sel_faculty = st.selectbox("Faculty", ["All Faculties"] + FACULTIES, index=default_fac_idx)
+        default_stream_idx = 0
+        if global_course != "All Courses (Overview)":
+            p_stream = get_stream_for_course(global_course)
+            if p_stream in STREAMS:
+                default_stream_idx = STREAMS.index(p_stream) + 1
+        sel_stream = st.selectbox("Stream", ["All Streams"] + STREAMS, index=default_stream_idx)
     with f_col2:
         sel_gender = st.selectbox("Gender", ["All", "Male", "Female"], index=0)
     with f_col3:
@@ -87,8 +87,8 @@ with st.expander("Cohort Data Slicing & Subgroup Filtering", expanded=False):
         sel_tuition = st.selectbox("Tuition status", ["All", "Paid", "Unpaid"], index=0)
 
 filtered_df = base_df.copy()
-if sel_faculty != "All Faculties" and 'Faculty' in filtered_df.columns:
-    filtered_df = filtered_df[filtered_df['Faculty'] == sel_faculty]
+if sel_stream != "All Streams" and 'Faculty' in filtered_df.columns:
+    filtered_df = filtered_df[filtered_df['Faculty'] == STREAM_TO_FACULTY[sel_stream]]
 if sel_gender != "All":
     filtered_df = filtered_df[filtered_df['Gender'] == sel_gender]
 if sel_funding != "All":
@@ -103,7 +103,7 @@ tab_outcomes, tab_density, tab_socio, tab_geo, tab_explorer = st.tabs([
     "Academic outcomes & momentum",
     "Attendance vs. GPA density",
     "Funding & financial precarity",
-    "Faculty & geographic disparities",
+    "Stream & geographic disparities",
     "Raw cohort data explorer & stats"
 ])
 
@@ -154,7 +154,7 @@ with tab_outcomes:
                 "Mean_Prev_GPA": st.column_config.NumberColumn("Prev GPA", format="%.2f"),
                 "Mean_Momentum": st.column_config.NumberColumn("GPA Momentum (Δ)", format="%+.2f"),
                 "Mean_Attendance": st.column_config.NumberColumn("Attendance (%)", format="%.1f%%"),
-                "Failed_Courses": st.column_config.NumberColumn("Avg Failed Streams", format="%.2f")
+                "Failed_Courses": st.column_config.NumberColumn("Avg Failed Courses", format="%.2f")
             },
             hide_index=True,
             use_container_width=True
@@ -340,26 +340,28 @@ with tab_socio:
         )
 
 # ==============================================================================
-# TAB 4: FACULTY & GEOGRAPHIC DISPARITIES
+# TAB 4: STREAM & GEOGRAPHIC DISPARITIES
 # ==============================================================================
 with tab_geo:
-    st.markdown("#### Institutional Faculties & Geographic State Disparities")
-    st.caption("Audits cross-faculty risk distributions and geographic regional disparities across Nigerian states.")
+    st.markdown("#### Academic Streams & Geographic State Disparities")
+    st.caption("Audits cross-stream risk distributions and geographic regional disparities across states of origin.")
     
     col_fg1, col_fg2 = st.columns(2)
     with col_fg1:
-        fig_fac = plot_faculty_risk_breakdown(filtered_df)
-        st.plotly_chart(fig_fac, use_container_width=True)
+        fig_stream = plot_stream_risk_breakdown(filtered_df)
+        st.plotly_chart(fig_stream, use_container_width=True)
     with col_fg2:
         fig_state = plot_state_risk_bars(filtered_df)
         st.plotly_chart(fig_state, use_container_width=True)
         
     st.divider()
     
-    # Detailed Faculty Leaderboard Table
-    st.markdown("##### Institutional Faculty Performance Leaderboard")
+    # Detailed Stream Leaderboard Table
+    st.markdown("##### Academic Stream Performance Leaderboard")
     
-    fac_leaderboard = filtered_df.groupby('Faculty').agg(
+    stream_leaderboard = filtered_df.copy()
+    stream_leaderboard['Faculty'] = stream_leaderboard['Faculty'].map(FACULTY_TO_STREAM).fillna(stream_leaderboard['Faculty'])
+    stream_leaderboard = stream_leaderboard.groupby('Faculty').agg(
         Enrollment=('StudentID', 'count'),
         Mean_GPA=('GPA', 'mean'),
         Mean_Attendance=('AttendanceRate', 'mean'),
@@ -368,13 +370,13 @@ with tab_geo:
         Empirical_Attrition=('Actual_Attrition', lambda x: x.mean() * 100 if len(x)>0 else 0.0),
         Unpaid_Tuition=('TuitionPaid', lambda x: (x.astype(str).str.lower().isin(['unpaid', '0', 'no'])).mean() * 100)
     ).reset_index()
-    fac_leaderboard['At_Risk_Rate'] = (fac_leaderboard['At_Risk_Count'] / fac_leaderboard['Enrollment']) * 100
-    fac_leaderboard = fac_leaderboard.sort_values(by='Mean_Risk_Score', ascending=False)
+    stream_leaderboard['At_Risk_Rate'] = (stream_leaderboard['At_Risk_Count'] / stream_leaderboard['Enrollment']) * 100
+    stream_leaderboard = stream_leaderboard.sort_values(by='Mean_Risk_Score', ascending=False)
     
     st.dataframe(
-        fac_leaderboard,
+        stream_leaderboard,
         column_config={
-            "Faculty": "University Faculty",
+            "Faculty": "Academic Stream",
             "Enrollment": st.column_config.NumberColumn("Total Enrolled", format="%d"),
             "Mean_GPA": st.column_config.NumberColumn("Avg GPA", format="%.2f"),
             "Mean_Attendance": st.column_config.NumberColumn("Avg Attendance (%)", format="%.1f%%"),
@@ -438,7 +440,7 @@ with tab_explorer:
     st.markdown(f"##### Interactive Student Record Browser ({len(filtered_df):,} records)")
     st.caption("Search, sort, filter, or export the filtered cohort slice.")
     
-    search_query = st.text_input("Search student record by ID, Faculty, Department, or State", placeholder="e.g. LAG-SCI-1029 or Computer Science")
+    search_query = st.text_input("Search student record by ID, Stream, Course, or State", placeholder="e.g. LAG-SCI-1029 or Computer Science")
     
     browse_df = filtered_df.copy()
     if search_query:

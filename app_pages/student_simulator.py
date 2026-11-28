@@ -12,17 +12,17 @@ from fedra_app.pipeline import (
     train_suite_models,
     predict_single_student,
     compute_student_shap,
-    FACULTIES,
+    STREAMS,
+    STREAM_COURSES_MAP,
+    STREAM_TO_FACULTY,
     STATES,
-    FACULTY_DEPARTMENTS_MAP,
-    ALL_DEPARTMENTS,
-    get_faculty_for_department,
-    get_department_max_years
+    get_stream_for_course,
+    get_course_max_years
 )
 from fedra_app.visualizations import plot_student_risk_gauge, plot_student_shap_waterfall, plot_what_if_comparison
 
 st.header("Single-student risk simulator & what-if lab", anchor=False)
-st.caption("Diagnose individual risk trajectories, isolate department-level academic nuances, simulate scenario interventions, and view real-time risk adjustments for Nigerian students. To score an entire cohort or roster from a CSV file, visit **Batch CSV prediction** in the sidebar.")
+st.caption("Diagnose individual risk trajectories, isolate course-level academic nuances, simulate scenario interventions, and view real-time risk adjustments for Nigerian students. To score an entire cohort or roster from a CSV file, visit **Batch CSV prediction** in the sidebar.")
 
 artifacts = train_suite_models()
 meta_weights = artifacts['meta_weights']
@@ -58,8 +58,8 @@ else:
     def_gpa, def_prev_gpa, def_att, def_study, def_failed = 3.0, 3.0, 70.0, 18.0, 1.0
     def_tuition, def_funding, def_allowance, def_dist, def_mentor = "Paid", "Self Funded", 35000.0, 100.0, 2
 
-# Synchronize with global sidebar department scope
-global_dept = st.session_state.get("active_department", "All Departments (Overview)")
+# Synchronize with global sidebar course scope
+global_course = st.session_state.get("active_course", "All Courses (Overview)")
 
 col_input, col_output = st.columns([1.1, 0.9])
 
@@ -69,21 +69,21 @@ with col_input:
         
         c1, c2 = st.columns(2)
         with c1:
-            default_fac_idx = 0
-            if global_dept != "All Departments (Overview)":
-                p_fac = get_faculty_for_department(global_dept)
-                if p_fac in FACULTIES:
-                    default_fac_idx = FACULTIES.index(p_fac)
-            sel_faculty = st.selectbox("Faculty", FACULTIES, index=default_fac_idx)
+            default_stream_idx = 0
+            if global_course != "All Courses (Overview)":
+                p_stream = get_stream_for_course(global_course)
+                if p_stream in STREAMS:
+                    default_stream_idx = STREAMS.index(p_stream)
+            sel_stream = st.selectbox("Stream", STREAMS, index=default_stream_idx)
             
-            dept_choices = FACULTY_DEPARTMENTS_MAP.get(sel_faculty, ["Computer Science"])
-            default_dept_idx = 0
-            if global_dept in dept_choices:
-                default_dept_idx = dept_choices.index(global_dept)
-            sel_dept = st.selectbox("Department (Specific Major)", dept_choices, index=default_dept_idx)
+            course_choices = STREAM_COURSES_MAP.get(sel_stream, ["Computer Science"])
+            default_course_idx = 0
+            if global_course in course_choices:
+                default_course_idx = course_choices.index(global_course)
+            sel_course = st.selectbox("Course (Degree Program)", course_choices, index=default_course_idx)
             sel_gender = st.selectbox("Gender", ["Male", "Female"])
-            dept_years = list(range(1, get_department_max_years(sel_dept) + 1))
-            sel_year = st.selectbox("Year of study", dept_years, index=min(1, len(dept_years) - 1), format_func=lambda y: f"Year {y} ({y}00 Level)")
+            course_years = list(range(1, get_course_max_years(sel_course) + 1))
+            sel_year = st.selectbox("Year of study", course_years, index=min(1, len(course_years) - 1), format_func=lambda y: f"Year {y}")
         with c2:
             sel_tuition = st.selectbox("Tuition fee status", ["Paid", "Unpaid"], index=0 if def_tuition=="Paid" else 1)
             sel_state = st.selectbox("State of origin", STATES, index=STATES.index("Lagos") if "Lagos" in STATES else 0)
@@ -98,15 +98,15 @@ with col_input:
             inp_prev_gpa = st.slider("Previous semester GPA", 0.0, 5.0, float(def_prev_gpa), step=0.05)
             inp_att = st.slider("Lecture attendance rate (%)", 10.0, 100.0, float(def_att), step=1.0)
         with c4:
-            inp_failed = st.number_input("Failed streams registered", 0, 8, int(def_failed))
+            inp_failed = st.number_input("Failed courses registered", 0, 8, int(def_failed))
             inp_study = st.slider("Weekly independent study hours", 0, 50, int(def_study))
             inp_dist = st.number_input("Commute distance from home (km)", 0, 600, int(def_dist), step=20)
             inp_mentor = st.slider("Mentoring sessions attended", 0, 12, int(def_mentor))
 
 # Student dictionary
 sim_student = {
-    'Faculty': sel_faculty,
-    'Department': sel_dept,
+    'Faculty': STREAM_TO_FACULTY[sel_stream],
+    'Department': sel_course,
     'State': sel_state,
     'Gender': sel_gender,
     'YearOfStudy': sel_year,

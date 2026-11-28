@@ -9,10 +9,15 @@ from fedra_app.pipeline import (
     evaluate_models_by_year,
     evaluate_models_for_department,
     get_faculty_for_department,
-    get_department_max_years,
-    FACULTIES,
+    get_stream_for_course,
+    get_course_max_years,
+    FACULTY_TO_STREAM,
+    STREAMS,
+    STREAM_TO_FACULTY,
+    STREAM_COURSES_MAP,
     STATES,
     FACULTY_DEPARTMENTS_MAP,
+    ALL_COURSES,
     ALL_DEPARTMENTS
 )
 

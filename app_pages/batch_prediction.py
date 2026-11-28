@@ -18,84 +18,84 @@ from fedra_app.pipeline import (
     predict_batch,
     get_csv_template,
     get_sample_dataframe,
-    FACULTIES,
-    STATES,
-    FACULTY_DEPARTMENTS_MAP,
-    ALL_DEPARTMENTS,
-    get_faculty_for_department
+    STREAM_COURSES_MAP,
+    STREAM_TO_FACULTY,
+    FACULTY_TO_STREAM,
+    ALL_COURSES,
+    get_stream_for_course
 )
 from fedra_app.visualizations import (
     plot_batch_risk_distribution,
     plot_batch_priority_donut,
-    plot_batch_faculty_bars,
-    plot_department_risk_bars
+    plot_batch_stream_bars,
+    plot_course_risk_bars
 )
 
 st.header("Batch student risk prediction & CSV upload", anchor=False)
-st.caption("Upload institutional rosters or departmental cohorts to run FEDRA 3.0 multi-scale ensemble attrition predictions, isolate department-level risks, and generate actionable intervention recommendations.")
+st.caption("Upload institutional rosters or course-wise cohorts to run FEDRA 3.0 multi-scale ensemble attrition predictions, isolate course-level risks, and generate actionable intervention recommendations.")
 
 with st.spinner("Initializing FEDRA 3.0 ensemble pipeline..."):
     artifacts = train_suite_models()
     th_fedra = artifacts['eval']['FEDRA 3.0']['threshold']
 
-# Synchronize with global sidebar department scope
-global_dept = st.session_state.get("active_department", "All Departments (Overview)")
+# Synchronize with global sidebar course scope
+global_course = st.session_state.get("active_course", "All Courses (Overview)")
 
 # ==============================================================================
-# 1. TEMPLATE DOWNLOAD & SCHEMA GUIDANCE (WITH DEPARTMENT CUSTOMIZATION)
+# 1. TEMPLATE DOWNLOAD & SCHEMA GUIDANCE (WITH COURSE CUSTOMIZATION)
 # ==============================================================================
 with st.container(border=True):
-    st.subheader("Departmental CSV Templates & Format Specification", anchor=False)
+    st.subheader("Course-Specific CSV Templates & Format Specification", anchor=False)
     st.markdown(
         "Download a pre-formatted template to ensure your institutional dataset matches the FEDRA 3.0 schema. "
-        "Because different departments have different academic loads and risk factors, you can select your **specific department** "
-        "to download a tailored blank header or sample data populated with realistic Nigerian student records."
+        "Because different courses have different academic loads and risk factors, you can select your **specific course** "
+        "to download a tailored blank header or sample data populated with realistic student records."
     )
     
-    col_t_dept, col_dl1, col_dl2, col_demo = st.columns([1.2, 1, 1, 1.2])
+    col_t_course, col_dl1, col_dl2, col_demo = st.columns([1.2, 1, 1, 1.2])
     
-    with col_t_dept:
-        dept_options_template = ["All Departments (General)"] + ALL_DEPARTMENTS
+    with col_t_course:
+        course_options_template = ["All Courses (General)"] + ALL_COURSES
         default_tpl_idx = 0
-        if global_dept != "All Departments (Overview)" and global_dept in dept_options_template:
-            default_tpl_idx = dept_options_template.index(global_dept)
+        if global_course != "All Courses (Overview)" and global_course in course_options_template:
+            default_tpl_idx = course_options_template.index(global_course)
             
-        dept_template_choice = st.selectbox(
-            "Select Department for Template",
-            dept_options_template,
+        course_template_choice = st.selectbox(
+            "Select Course for Template",
+            course_options_template,
             index=default_tpl_idx,
-            help="Generates templates pre-aligned with this department's faculty and benchmarks."
+            help="Generates templates pre-aligned with this course's stream and benchmarks."
         )
-        target_dept_param = None if dept_template_choice == "All Departments (General)" else dept_template_choice
+        target_course_param = None if course_template_choice == "All Courses (General)" else course_template_choice
         
     with col_dl1:
-        blank_csv = get_csv_template(sample=False, department=target_dept_param)
-        dept_slug = dept_template_choice.lower().replace(" ", "_") if target_dept_param else "all_departments"
+        blank_csv = get_csv_template(sample=False, department=target_course_param)
+        course_slug = course_template_choice.lower().replace(" ", "_") if target_course_param else "all_courses"
         st.download_button(
             label="Download blank template",
             data=blank_csv,
-            file_name=f"fedra3_template_{dept_slug}.csv",
+            file_name=f"fedra3_template_{course_slug}.csv",
             mime="text/csv",
-            help=f"CSV containing the canonical column headers customized for {dept_template_choice}.",
+            help=f"CSV containing the canonical column headers customized for {course_template_choice}.",
             use_container_width=True
         )
         
     with col_dl2:
-        sample_csv = get_csv_template(sample=True, department=target_dept_param)
+        sample_csv = get_csv_template(sample=True, department=target_course_param)
         st.download_button(
             label="Download sample data (10)",
             data=sample_csv,
-            file_name=f"fedra3_sample_{dept_slug}.csv",
+            file_name=f"fedra3_sample_{course_slug}.csv",
             mime="text/csv",
-            help=f"CSV with 10 representative Nigerian student profiles for {dept_template_choice}.",
+            help=f"CSV with 10 representative student profiles for {course_template_choice}.",
             use_container_width=True
         )
         
     with col_demo:
-        demo_btn_lbl = f"Load demo ({target_dept_param[:14]}..)" if target_dept_param and len(target_dept_param) > 16 else f"Load demo ({target_dept_param or '10 students'})"
+        demo_btn_lbl = f"Load demo ({target_course_param[:14]}..)" if target_course_param and len(target_course_param) > 16 else f"Load demo ({target_course_param or '10 students'})"
         if st.button(demo_btn_lbl, use_container_width=True, type="secondary"):
-            st.session_state['batch_df_raw'] = get_sample_dataframe(department=target_dept_param)
-            st.session_state['batch_source_name'] = f"Demo ({dept_template_choice})"
+            st.session_state['batch_df_raw'] = get_sample_dataframe(department=target_course_param)
+            st.session_state['batch_source_name'] = f"Demo ({course_template_choice})"
             if 'batch_predictions' in st.session_state:
                 del st.session_state['batch_predictions']
             st.rerun()
@@ -110,7 +110,7 @@ with st.container(border=True):
             - `PreviousSemesterGPA`: Prior term GPA on 5.0 scale (e.g. `3.20`)
             - `AttendanceRate`: Class attendance percentage `0`–`100` (e.g. `85.0` or `85%`)
             - `StudyHoursPerWeek`: Weekly independent study hours (e.g. `15`)
-            - `FailedCourses`: Number of registered streams failed (e.g. `0`, `2`)
+            - `FailedCourses`: Number of registered courses failed (e.g. `0`, `2`)
             - `CoursesCreditLoad`: Total credit unit load (e.g. `18`)
             - `MentoringSessionsAttended`: Peer/faculty mentoring sessions (e.g. `2`)
             - `CounsellingVisits`: Institutional guidance visits (e.g. `0`)
@@ -124,8 +124,8 @@ with st.container(border=True):
             - `FundingSource`: `Self Funded`, `Government Loan`, `Partial Scholarship`, `Full Scholarship`, `Family Support`
             - `Housing`: `Off Campus`, `On Campus`, `Family Home`
             - `DistanceFromHome`: Commute distance from residence in km (e.g. `35`)
-            - `Faculty`: Target faculty (e.g. `Faculty of Science`, `Faculty of Engineering`)
-            - `Department`: Student major/department (e.g. `Computer Science`)
+            - `Faculty`: Academic stream of the course (e.g. `Faculty of Science`, `Faculty of Engineering`)
+            - `Department`: Enrolled course / degree program (e.g. `Computer Science`)
             - `YearOfStudy`: Academic year level (`1`, `2`, `3`, `4`, `5`)
             - `State`: State of origin (e.g. `Lagos`, `Kano`, `Plateau`)
             - `Gender`: `Male`, `Female`
@@ -172,38 +172,38 @@ if 'batch_df_raw' in st.session_state:
     with st.expander("Preview Raw Uploaded Data (First 5 Rows)", expanded=False):
         st.dataframe(df_current.head(5), width='stretch')
 
-    # Department Isolation Control
-    depts_found = sorted([str(d) for d in df_current['Department'].dropna().unique() if str(d).strip() != '']) if 'Department' in df_current.columns else []
+    # Course Isolation Control
+    courses_found = sorted([str(d) for d in df_current['Department'].dropna().unique() if str(d).strip() != '']) if 'Department' in df_current.columns else []
     
     with st.container(border=True):
-        st.subheader("Department Isolation & Focus Analysis", anchor=False)
+        st.subheader("Course Isolation & Focus Analysis", anchor=False)
         st.markdown(
-            "Different departments possess distinct grading curves, stream credit loads, and dropout dynamics. "
-            "To isolate departmental risk profiles and avoid confounding effects across disparate programs, "
-            "select **one department at a time** below for dedicated analysis, triage, and targeted export."
+            "Different courses possess distinct grading curves, credit loads, and dropout dynamics. "
+            "To isolate course-wise risk profiles and avoid confounding effects across disparate programs, "
+            "select **one course at a time** below for dedicated analysis, triage, and targeted export."
         )
-        col_dept_sel, col_dept_info = st.columns([1.5, 2])
-        with col_dept_sel:
-            if depts_found:
-                dept_options = ["All Departments (Overview)"] + depts_found
+        col_course_sel, col_course_info = st.columns([1.5, 2])
+        with col_course_sel:
+            if courses_found:
+                course_options = ["All Courses (Overview)"] + courses_found
                 default_focus_idx = 0
-                if global_dept != "All Departments (Overview)" and global_dept in dept_options:
-                    default_focus_idx = dept_options.index(global_dept)
-                selected_dept_focus = st.selectbox(
-                    "Active Department Focus",
-                    dept_options,
+                if global_course != "All Courses (Overview)" and global_course in course_options:
+                    default_focus_idx = course_options.index(global_course)
+                selected_course_focus = st.selectbox(
+                    "Active Course Focus",
+                    course_options,
                     index=default_focus_idx,
-                    help="Isolate all downstream KPIs, risk distributions, and triage recommendations to this specific department."
+                    help="Isolate all downstream KPIs, risk distributions, and triage recommendations to this specific course."
                 )
             else:
-                selected_dept_focus = "All Departments (Overview)"
+                selected_course_focus = "All Courses (Overview)"
                 st.caption("No 'Department' column detected in dataset; analyzing complete cohort.")
-        with col_dept_info:
-            if selected_dept_focus != "All Departments (Overview)":
-                dept_n = int((df_current['Department'] == selected_dept_focus).sum())
-                st.info(f"Department Focus: Isolating {selected_dept_focus} ({dept_n:,} students, {dept_n/len(df_current)*100:.1f}% of cohort).")
+        with col_course_info:
+            if selected_course_focus != "All Courses (Overview)":
+                course_n = int((df_current['Department'] == selected_course_focus).sum())
+                st.info(f"Course Focus: Isolating {selected_course_focus} ({course_n:,} students, {course_n/len(df_current)*100:.1f}% of cohort).")
             else:
-                st.info(f"Cohort Overview: Evaluating all {len(depts_found) if depts_found else 'available'} departments. Choose a specific department to isolate.")
+                st.info(f"Cohort Overview: Evaluating all {len(courses_found) if courses_found else 'available'} courses. Choose a specific course to isolate.")
 
     # Prediction Action Button
     col_btn, col_info = st.columns([1, 2])
@@ -225,13 +225,13 @@ if 'batch_df_raw' in st.session_state:
                     
         full_res_df = st.session_state['batch_predictions']
         
-        # Isolate to single department if selected
-        if selected_dept_focus != "All Departments (Overview)" and 'Department' in full_res_df.columns:
-            res_df = full_res_df[full_res_df['Department'] == selected_dept_focus].copy()
-            dept_banner_text = f" (Isolated Department: {selected_dept_focus})"
+        # Isolate to single course if selected
+        if selected_course_focus != "All Courses (Overview)" and 'Department' in full_res_df.columns:
+            res_df = full_res_df[full_res_df['Department'] == selected_course_focus].copy()
+            course_banner_text = f" (Isolated Course: {selected_course_focus})"
         else:
             res_df = full_res_df.copy()
-            dept_banner_text = ""
+            course_banner_text = ""
         
         st.divider()
         
@@ -245,10 +245,10 @@ if 'batch_df_raw' in st.session_state:
         critical_pct = (critical_n / total_n * 100) if total_n > 0 else 0.0
         avg_risk = float(res_df['Risk_Score_Pct'].mean()) if total_n > 0 else 0.0
         
-        st.subheader(f"Assessment Summary & Early-Warning KPIs{dept_banner_text}", anchor=False)
+        st.subheader(f"Assessment Summary & Early-Warning KPIs{course_banner_text}", anchor=False)
         
         with st.container(horizontal=True):
-            st.metric("Total Records Evaluated", f"{total_n:,}", f"{selected_dept_focus if selected_dept_focus != 'All Departments (Overview)' else 'Full batch'}", border=True)
+            st.metric("Total Records Evaluated", f"{total_n:,}", f"{selected_course_focus if selected_course_focus != 'All Courses (Overview)' else 'Full batch'}", border=True)
             st.metric(
                 "Flagged At-Risk",
                 f"{at_risk_n:,}",
@@ -274,7 +274,7 @@ if 'batch_df_raw' in st.session_state:
         # ==============================================================================
         # 4. VISUAL DISTRIBUTION & BREAKDOWN CHARTS
         # ==============================================================================
-        st.markdown(f"##### Risk Visualizations & Distributions{dept_banner_text}")
+        st.markdown(f"##### Risk Visualizations & Distributions{course_banner_text}")
         col_c1, col_c2 = st.columns([1.3, 1])
         
         with col_c1:
@@ -285,26 +285,26 @@ if 'batch_df_raw' in st.session_state:
             fig_donut = plot_batch_priority_donut(res_df)
             st.plotly_chart(fig_donut, width='stretch')
 
-        # Department Comparative Ranking Bar Chart
+        # Course Comparative Ranking Bar Chart
         if 'Department' in full_res_df.columns and full_res_df['Department'].nunique() > 1:
-            fig_dept_comp = plot_department_risk_bars(
+            fig_course_comp = plot_course_risk_bars(
                 full_res_df,
-                selected_dept=selected_dept_focus if selected_dept_focus != "All Departments (Overview)" else None,
-                max_departments=12
+                selected_course=selected_course_focus if selected_course_focus != "All Courses (Overview)" else None,
+                max_courses=12
             )
-            if fig_dept_comp:
-                st.plotly_chart(fig_dept_comp, width='stretch')
+            if fig_course_comp:
+                st.plotly_chart(fig_course_comp, width='stretch')
         elif 'Faculty' in res_df.columns and res_df['Faculty'].nunique() > 1:
-            fig_fac = plot_batch_faculty_bars(res_df)
-            if fig_fac:
-                st.plotly_chart(fig_fac, width='stretch')
+            fig_stream = plot_batch_stream_bars(res_df)
+            if fig_stream:
+                st.plotly_chart(fig_stream, width='stretch')
 
         st.divider()
 
         # ==============================================================================
         # 5. FILTERABLE STUDENT INTERVENTION QUEUE
         # ==============================================================================
-        st.subheader(f"Scored Student Intervention Queue ({total_n:,} students){dept_banner_text}", anchor=False)
+        st.subheader(f"Scored Student Intervention Queue ({total_n:,} students){course_banner_text}", anchor=False)
         
         # Filter row
         f_col1, f_col2, f_col3 = st.columns([1, 1, 1.5])
@@ -315,18 +315,19 @@ if 'batch_df_raw' in st.session_state:
                 default=["Critical Priority", "Moderate Risk", "On Track"]
             )
         with f_col2:
-            fac_options = ["All Faculties"] + sorted([str(x) for x in res_df['Faculty'].dropna().unique()]) if 'Faculty' in res_df.columns else ["All Faculties"]
-            fac_filter = st.selectbox("Filter by Faculty", fac_options)
+            stream_options = ["All Streams"] + sorted({FACULTY_TO_STREAM.get(str(x), str(x)) for x in res_df['Faculty'].dropna().unique()}) if 'Faculty' in res_df.columns else ["All Streams"]
+            stream_filter = st.selectbox("Filter by Stream", stream_options)
             
         with f_col3:
-            search_query = st.text_input("Search StudentID, State, Major...", placeholder="Type to filter...")
+            search_query = st.text_input("Search StudentID, State, Course...", placeholder="Type to filter...")
 
         # Apply filters
         filtered_res = res_df.copy()
         if prio_filter:
             filtered_res = filtered_res[filtered_res['Intervention_Priority'].isin(prio_filter)]
-        if fac_filter != "All Faculties" and 'Faculty' in filtered_res.columns:
-            filtered_res = filtered_res[filtered_res['Faculty'] == fac_filter]
+        if stream_filter != "All Streams" and 'Faculty' in filtered_res.columns:
+            raw_faculty = STREAM_TO_FACULTY.get(stream_filter, stream_filter)
+            filtered_res = filtered_res[filtered_res['Faculty'] == raw_faculty]
         if search_query:
             sq = search_query.strip().lower()
             mask = filtered_res.astype(str).apply(lambda row: sq in ' '.join(row).lower(), axis=1)
@@ -365,20 +366,20 @@ if 'batch_df_raw' in st.session_state:
         st.divider()
 
         # ==============================================================================
-        # 6. DOWNLOAD SCORED PREDICTIONS (GLOBAL & DEPARTMENTAL)
+        # 6. DOWNLOAD SCORED PREDICTIONS (GLOBAL & COURSE-WISE)
         # ==============================================================================
         st.subheader("Export Scored Predictions", anchor=False)
         st.markdown("Export enriched predictions with calibrated risk scores, probability tiers, and actionable intervention steps as CSV.")
 
-        if selected_dept_focus != "All Departments (Overview)":
+        if selected_course_focus != "All Courses (Overview)":
             c_exp1, c_exp2, c_exp3 = st.columns([1.2, 1, 1])
             with c_exp1:
-                dept_csv = res_df.to_csv(index=False).encode('utf-8')
-                dept_safe_name = selected_dept_focus.lower().replace(" ", "_")
+                course_csv = res_df.to_csv(index=False).encode('utf-8')
+                course_safe_name = selected_course_focus.lower().replace(" ", "_")
                 st.download_button(
-                    label=f"Download {selected_dept_focus} Roster (CSV)",
-                    data=dept_csv,
-                    file_name=f"fedra3_predictions_{dept_safe_name}.csv",
+                    label=f"Download {selected_course_focus} Roster (CSV)",
+                    data=course_csv,
+                    file_name=f"fedra3_predictions_{course_safe_name}.csv",
                     mime="text/csv",
                     type="primary",
                     use_container_width=True
@@ -389,7 +390,7 @@ if 'batch_df_raw' in st.session_state:
                 st.download_button(
                     label=f"Download At-Risk Only ({len(at_risk_df):,})",
                     data=at_risk_csv,
-                    file_name=f"fedra3_predictions_{dept_safe_name}_at_risk.csv",
+                    file_name=f"fedra3_predictions_{course_safe_name}_at_risk.csv",
                     mime="text/csv",
                     disabled=(len(at_risk_df) == 0),
                     use_container_width=True
@@ -397,9 +398,9 @@ if 'batch_df_raw' in st.session_state:
             with c_exp3:
                 full_csv = full_res_df.to_csv(index=False).encode('utf-8')
                 st.download_button(
-                    label="Download All Departments (CSV)",
+                    label="Download All Courses (CSV)",
                     data=full_csv,
-                    file_name="fedra3_batch_predictions_all_departments.csv",
+                    file_name="fedra3_batch_predictions_all_courses.csv",
                     mime="text/csv",
                     use_container_width=True
                 )

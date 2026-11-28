@@ -8,57 +8,57 @@ if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
 from fedra_app.pipeline import (
-    FACULTIES,
-    FACULTY_DEPARTMENTS_MAP,
-    ALL_DEPARTMENTS,
-    get_faculty_for_department
+    STREAMS,
+    STREAM_COURSES_MAP,
+    ALL_COURSES,
+    get_stream_for_course
 )
 
 st.set_page_config(
-    page_title="FEDRA 3.0: Nigerian Student Dropout & Fairness Suite",
+    page_title="FEDRA 3.0: Student Dropout & Fairness Suite",
     page_icon=":material/school:",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Global Department Scoping in Sidebar (No Emojis)
+# Global Course Scoping in Sidebar (Stream-wise Indian academic format)
 with st.sidebar:
-    st.markdown("### Department Scope")
-    st.caption("Isolate analysis to one academic department across all pages.")
+    st.markdown("### Course Scope")
+    st.caption("Isolate analysis to one academic course across all pages.")
     
-    scope_faculty = st.selectbox(
-        "Filter by Faculty",
-        ["All Faculties"] + FACULTIES,
+    scope_stream = st.selectbox(
+        "Filter by Stream",
+        ["All Streams"] + STREAMS,
         index=0,
-        key="sidebar_scope_faculty"
+        key="sidebar_scope_stream"
     )
     
-    if scope_faculty != "All Faculties":
-        dept_options = FACULTY_DEPARTMENTS_MAP.get(scope_faculty, ALL_DEPARTMENTS)
+    if scope_stream != "All Streams":
+        course_options = STREAM_COURSES_MAP.get(scope_stream, ALL_COURSES)
     else:
-        dept_options = ALL_DEPARTMENTS
+        course_options = ALL_COURSES
         
-    full_scope_options = ["All Departments (Overview)"] + dept_options
+    full_scope_options = ["All Courses (Overview)"] + course_options
     
-    if "active_department" not in st.session_state:
-        st.session_state["active_department"] = "Computer Science"
+    if "active_course" not in st.session_state:
+        st.session_state["active_course"] = "Computer Science"
         
-    current_dept = st.session_state["active_department"]
-    current_idx = full_scope_options.index(current_dept) if current_dept in full_scope_options else 0
+    current_course = st.session_state["active_course"]
+    current_idx = full_scope_options.index(current_course) if current_course in full_scope_options else 0
     
-    selected_dept = st.selectbox(
-        "Active Department",
+    selected_course = st.selectbox(
+        "Active Course",
         full_scope_options,
         index=current_idx,
-        key="sidebar_active_department"
+        key="sidebar_active_course"
     )
-    st.session_state["active_department"] = selected_dept
+    st.session_state["active_course"] = selected_course
     
-    if selected_dept != "All Departments (Overview)":
-        parent_fac = get_faculty_for_department(selected_dept)
-        st.info(f"Focused Program: {selected_dept}\n\nFaculty: {parent_fac}")
+    if selected_course != "All Courses (Overview)":
+        parent_stream = get_stream_for_course(selected_course)
+        st.info(f"Focused Program: {selected_course}\n\nStream: {parent_stream}")
     else:
-        st.caption("University overview mode. Select a specific department above to isolate its cohort.")
+        st.caption("University overview mode. Select a specific course above to isolate its cohort.")
         
     st.divider()
 
