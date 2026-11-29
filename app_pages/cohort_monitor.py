@@ -12,7 +12,7 @@ from fedra_app.pipeline import (
     train_suite_models,
     STREAMS,
     STREAM_COURSES_MAP,
-    STREAM_TO_FACULTY,
+    STREAM_FACULTIES_MAP,
     FACULTY_TO_STREAM,
     ALL_COURSES,
     get_stream_for_course,
@@ -96,7 +96,7 @@ filtered_df = df.copy()
 if selected_priority:
     filtered_df = filtered_df[filtered_df['Intervention_Priority'].isin(selected_priority)]
 if selected_stream != "All Streams":
-    filtered_df = filtered_df[filtered_df['Faculty'] == STREAM_TO_FACULTY[selected_stream]]
+    filtered_df = filtered_df[filtered_df['Faculty'].isin(STREAM_FACULTIES_MAP[selected_stream])]
 if selected_course != "All Courses" and 'Department' in filtered_df.columns:
     filtered_df = filtered_df[filtered_df['Department'] == selected_course]
     if 'YearOfStudy' in filtered_df.columns:

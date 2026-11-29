@@ -2,6 +2,8 @@
 
 A multi-page Streamlit application for institutional learning analytics, student failure risk early warning, empirical pattern exploration, and algorithmic fairness auditing on the 50,150 Nigerian student cohort.
 
+**Academic taxonomy:** the UI is stream-wise — 5 broad **Streams** (Science & Technology, Health & Life Sciences, Commerce & Management, Social Sciences & Law, Arts & Education), each grouping its **Courses** (degree programs). Course pickers cascade under their stream on every page. Underlying datasets keep the legacy `Faculty`/`Department` columns, which map 1:1 into these streams at the display layer.
+
 ---
 
 ## Features & Visualizations Suite
@@ -9,7 +11,7 @@ A multi-page Streamlit application for institutional learning analytics, student
 1. **Cohort Early Warning Monitor:**
    - Real-time triage queue ranking students by failure/dropout probability.
    - Interactive **Cohort Risk Probability Distribution** histogram with color-coded risk zones and calibrated decision threshold.
-   - **Faculty Attrition Risk Breakdown** ranking attrition across all university faculties.
+   - **Stream Attrition Risk Breakdown** ranking attrition across the five academic streams.
    - Filterable student queue with progress risk indicators and intervention recommendations.
 
 2. **Batch Student Risk Prediction & CSV Upload:**
@@ -17,8 +19,8 @@ A multi-page Streamlit application for institutional learning analytics, student
    - **One-Click Demo Loading**: Test predictions instantly with 10 representative Nigerian student archetypes.
    - **Flexible CSV Upload**: Upload custom institutional rosters or class files with automatic regex extraction and robust missing-value handling.
    - **Multi-Branch Ensemble Scoring**: Instant tri-branch inference (CatBoost, XGBoost, and Logistic Regression) with calibrated decision cutoffs.
-   - **Interactive Batch Analytics**: Risk distribution histogram, triage tier donut breakdown, and faculty risk comparison.
-   - **Filterable Intervention Queue**: Search and filter by triage tier, faculty, and student metadata.
+   - **Interactive Batch Analytics**: Risk distribution histogram, triage tier donut breakdown, and stream risk comparison.
+   - **Filterable Intervention Queue**: Search and filter by triage tier, stream, and student metadata.
    - **Scored Predictions Export**: Download full results or flagged at-risk students as CSV.
 
 3. **EDA & Empirical Risk Patterns (from Jupyter Notebook):**
@@ -26,7 +28,7 @@ A multi-page Streamlit application for institutional learning analytics, student
    - **Academic Momentum Box Plots**: GPA velocity ($\Delta = \text{GPA} - \text{Prev GPA}$) distribution across outcomes with zero-momentum reference line.
    - **Attendance vs. GPA Density Scatter**: High-density clustering visualization highlighting the Critical Danger Zone (Attendance < 60% & GPA < 2.0).
    - **Funding Source & Tuition Vulnerability**: Attrition rates by funding mechanism (Self-Funded, Loans, Scholarships) and tuition arrears breakdown.
-   - **Faculty & Geographic Disparities**: Regional state-level attrition rates across 20 Nigerian states.
+   - **Stream & Geographic Disparities**: Regional state-level attrition rates across 20 Nigerian states.
 
 3. **Student Risk Simulator & Explainability Lab:**
    - Interactive **FEDRA 3.0 Risk Gauge Dial** with dynamic threshold needle and color-coded danger zones.

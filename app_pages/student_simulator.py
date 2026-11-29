@@ -14,9 +14,9 @@ from fedra_app.pipeline import (
     compute_student_shap,
     STREAMS,
     STREAM_COURSES_MAP,
-    STREAM_TO_FACULTY,
     STATES,
     get_stream_for_course,
+    get_faculty_for_department,
     get_course_max_years
 )
 from fedra_app.visualizations import plot_student_risk_gauge, plot_student_shap_waterfall, plot_what_if_comparison
@@ -115,7 +115,7 @@ with col_input:
 
 # Student dictionary
 sim_student = {
-    'Faculty': STREAM_TO_FACULTY[sel_stream],
+    'Faculty': get_faculty_for_department(sel_course),
     'Department': sel_course,
     'State': sel_state,
     'Gender': sel_gender,

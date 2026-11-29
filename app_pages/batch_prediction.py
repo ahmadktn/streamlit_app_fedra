@@ -18,8 +18,9 @@ from fedra_app.pipeline import (
     predict_batch,
     get_csv_template,
     get_sample_dataframe,
+    STREAMS,
     STREAM_COURSES_MAP,
-    STREAM_TO_FACULTY,
+    STREAM_FACULTIES_MAP,
     FACULTY_TO_STREAM,
     ALL_COURSES,
     get_stream_for_course
@@ -53,9 +54,19 @@ with st.container(border=True):
     )
     
     col_t_course, col_dl1, col_dl2, col_demo = st.columns([1.2, 1, 1, 1.2])
-    
+
     with col_t_course:
-        course_options_template = ["All Courses (General)"] + ALL_COURSES
+        template_stream = st.selectbox(
+            "Template Stream",
+            ["All Streams"] + STREAMS,
+            index=0,
+            help="Narrows the template course list to the selected stream."
+        )
+        if template_stream != "All Streams":
+            template_courses = STREAM_COURSES_MAP.get(template_stream, ALL_COURSES)
+        else:
+            template_courses = ALL_COURSES
+        course_options_template = ["All Courses (General)"] + template_courses
         default_tpl_idx = 0
         if global_course != "All Courses (Overview)" and global_course in course_options_template:
             default_tpl_idx = course_options_template.index(global_course)
@@ -182,10 +193,26 @@ if 'batch_df_raw' in st.session_state:
             "To isolate course-wise risk profiles and avoid confounding effects across disparate programs, "
             "select **one course at a time** below for dedicated analysis, triage, and targeted export."
         )
-        col_course_sel, col_course_info = st.columns([1.5, 2])
+        col_stream_sel, col_course_sel, col_course_info = st.columns([1, 1.2, 1.8])
+        with col_stream_sel:
+            # Cascade the course list under a stream selector; courses from the
+            # uploaded file that don't map to a known stream stay available when
+            # "All Streams" is chosen.
+            focus_stream = st.selectbox(
+                "Focus Stream",
+                ["All Streams"] + STREAMS,
+                index=0,
+                help="Narrows the course focus list to the selected stream."
+            )
         with col_course_sel:
             if courses_found:
-                course_options = ["All Courses (Overview)"] + courses_found
+                if focus_stream != "All Streams":
+                    course_options = [
+                        c for c in courses_found if get_stream_for_course(c) == focus_stream
+                    ] or courses_found
+                else:
+                    course_options = courses_found
+                course_options = ["All Courses (Overview)"] + course_options
                 default_focus_idx = 0
                 if global_course != "All Courses (Overview)" and global_course in course_options:
                     default_focus_idx = course_options.index(global_course)
@@ -193,7 +220,7 @@ if 'batch_df_raw' in st.session_state:
                     "Active Course Focus",
                     course_options,
                     index=default_focus_idx,
-                    help="Isolate all downstream KPIs, risk distributions, and triage recommendations to this specific course."
+                    help="Courses are filtered under the Focus Stream. Isolate all downstream KPIs, risk distributions, and triage recommendations to this specific course."
                 )
             else:
                 selected_course_focus = "All Courses (Overview)"
@@ -326,8 +353,8 @@ if 'batch_df_raw' in st.session_state:
         if prio_filter:
             filtered_res = filtered_res[filtered_res['Intervention_Priority'].isin(prio_filter)]
         if stream_filter != "All Streams" and 'Faculty' in filtered_res.columns:
-            raw_faculty = STREAM_TO_FACULTY.get(stream_filter, stream_filter)
-            filtered_res = filtered_res[filtered_res['Faculty'] == raw_faculty]
+            member_faculties = STREAM_FACULTIES_MAP.get(stream_filter, [stream_filter])
+            filtered_res = filtered_res[filtered_res['Faculty'].isin(member_faculties)]
         if search_query:
             sq = search_query.strip().lower()
             mask = filtered_res.astype(str).apply(lambda row: sq in ' '.join(row).lower(), axis=1)

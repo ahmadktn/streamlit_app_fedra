@@ -12,7 +12,7 @@ from fedra_app.pipeline import (
     train_suite_models,
     STREAMS,
     STREAM_COURSES_MAP,
-    STREAM_TO_FACULTY,
+    STREAM_FACULTIES_MAP,
     FACULTY_TO_STREAM,
     get_stream_for_course
 )
@@ -88,7 +88,7 @@ with st.expander("Cohort Data Slicing & Subgroup Filtering", expanded=False):
 
 filtered_df = base_df.copy()
 if sel_stream != "All Streams" and 'Faculty' in filtered_df.columns:
-    filtered_df = filtered_df[filtered_df['Faculty'] == STREAM_TO_FACULTY[sel_stream]]
+    filtered_df = filtered_df[filtered_df['Faculty'].isin(STREAM_FACULTIES_MAP[sel_stream])]
 if sel_gender != "All":
     filtered_df = filtered_df[filtered_df['Gender'] == sel_gender]
 if sel_funding != "All":

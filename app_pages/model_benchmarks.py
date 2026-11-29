@@ -21,6 +21,8 @@ from fedra_app.pipeline import (
     evaluate_models_for_department,
     get_course_max_years,
     get_stream_for_course,
+    STREAMS,
+    STREAM_COURSES_MAP,
     ALL_COURSES
 )
 from fedra_app.visualizations import (
@@ -41,8 +43,27 @@ artifacts = train_suite_models()
 
 # Automatic Course & Program-Duration Scope (Synced with Sidebar)
 with st.container(border=True):
-    sc_col1, sc_col2 = st.columns([1.2, 1.8])
-    course_choices = ["All Courses (Overview)"] + ALL_COURSES
+    sc_col0, sc_col1, sc_col2 = st.columns([1.0, 1.2, 1.6])
+    default_stream_idx = 0
+    if global_course != "All Courses (Overview)":
+        p_stream = get_stream_for_course(global_course)
+        if p_stream in STREAMS:
+            default_stream_idx = STREAMS.index(p_stream) + 1
+
+    with sc_col0:
+        bench_stream = st.selectbox(
+            "Benchmark Stream",
+            ["All Streams"] + STREAMS,
+            index=default_stream_idx,
+            help="Narrows the Benchmark Course Scope to the selected stream. Syncs with the sidebar Course Scope."
+        )
+
+    if bench_stream != "All Streams":
+        bench_stream_courses = STREAM_COURSES_MAP.get(bench_stream, ALL_COURSES)
+    else:
+        bench_stream_courses = ALL_COURSES
+
+    course_choices = ["All Courses (Overview)"] + bench_stream_courses
     default_course_idx = course_choices.index(global_course) if global_course in course_choices else 0
 
     with sc_col1:
@@ -50,7 +71,7 @@ with st.container(border=True):
             "Benchmark Course Scope",
             course_choices,
             index=default_course_idx,
-            help="Automatically syncs with the sidebar Course Scope. Program duration (4 or 5 years) is detected automatically."
+            help="Courses are filtered under the Benchmark Stream. Program duration (4 or 5 years) is detected automatically."
         )
 
     is_course_scoped = selected_course != "All Courses (Overview)"

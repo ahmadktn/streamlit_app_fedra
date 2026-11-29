@@ -95,29 +95,47 @@ FACULTY_DEPARTMENTS_MAP = {
 ALL_DEPARTMENTS = sorted(list({dept for depts in FACULTY_DEPARTMENTS_MAP.values() for dept in depts}))
 
 # ---------------------------------------------------------------------------
-# Indian academic taxonomy (display layer): Stream -> Course.
+# Academic taxonomy (display layer): 5 broad Streams -> Courses.
 # Underlying data columns keep the legacy names ('Faculty', 'Department') and
 # values so the trained model cache, cohort CSV and template schema stay
 # compatible; only user-facing labels/values are mapped through these tables.
+# Each stream groups one or more legacy faculties; every faculty and every
+# course belongs to exactly one stream.
 # ---------------------------------------------------------------------------
-FACULTY_TO_STREAM = {
-    'Faculty of Science': 'Science',
-    'Faculty of Engineering': 'Engineering & Technology',
-    'Faculty of Computing and IT': 'Computer Applications & IT',
-    'Faculty of Management Sciences': 'Commerce & Management',
-    'Faculty of Arts': 'Arts & Humanities',
-    'Faculty of Social Sciences': 'Social Sciences',
-    'Faculty of Education': 'Education',
-    'Faculty of Medicine': 'Medical & Health Sciences',
-    'Faculty of Pharmacy': 'Pharmacy',
-    'Faculty of Law': 'Law',
-    'Faculty of Agriculture': 'Agriculture',
-    'Faculty of Environmental Sciences': 'Environmental Sciences',
+BROAD_STREAM_FACULTIES = {
+    'Science & Technology': [
+        'Faculty of Science',
+        'Faculty of Engineering',
+        'Faculty of Computing and IT',
+        'Faculty of Environmental Sciences',
+    ],
+    'Health & Life Sciences': [
+        'Faculty of Medicine',
+        'Faculty of Pharmacy',
+        'Faculty of Agriculture',
+    ],
+    'Commerce & Management': [
+        'Faculty of Management Sciences',
+    ],
+    'Social Sciences & Law': [
+        'Faculty of Social Sciences',
+        'Faculty of Law',
+    ],
+    'Arts & Education': [
+        'Faculty of Arts',
+        'Faculty of Education',
+    ],
 }
-STREAMS = list(FACULTY_TO_STREAM.values())
-STREAM_TO_FACULTY = {stream: fac for fac, stream in FACULTY_TO_STREAM.items()}
+STREAMS = list(BROAD_STREAM_FACULTIES.keys())
+STREAM_FACULTIES_MAP = {
+    stream: list(facs) for stream, facs in BROAD_STREAM_FACULTIES.items()
+}
+FACULTY_TO_STREAM = {
+    fac: stream for stream, facs in BROAD_STREAM_FACULTIES.items() for fac in facs
+}
 STREAM_COURSES_MAP = {
-    FACULTY_TO_STREAM[fac]: list(courses) for fac, courses in FACULTY_DEPARTMENTS_MAP.items()
+    stream: sorted({dept for fac in facs for dept in FACULTY_DEPARTMENTS_MAP[fac]})
+    for stream, facs in BROAD_STREAM_FACULTIES.items()
 }
 ALL_COURSES = ALL_DEPARTMENTS
 
@@ -147,6 +165,10 @@ def get_faculty_for_department(dept_name):
 def get_stream_for_course(course_name):
     """Finds the academic stream (display name) for any given course."""
     return FACULTY_TO_STREAM.get(get_faculty_for_department(course_name), 'Science')
+
+def get_faculties_for_stream(stream_name):
+    """Returns the legacy faculty values (data schema) covered by a broad stream."""
+    return STREAM_FACULTIES_MAP.get(stream_name, [])
 
 def get_course_max_years(course_name):
     """Returns standard undergraduate program duration (4 or 5 years) for a given course."""
@@ -426,7 +448,7 @@ SAMPLE_RECORDS = [
         'CounsellingVisits': 1, 'DistanceFromHome': 35
     },
     {
-        'StudentID': 'STU-1002', 'Faculty': 'Faculty of Engineering', 'Department': 'Electrical Engineering', 'State': 'Kaduna',
+        'StudentID': 'STU-1002', 'Faculty': 'Faculty of Engineering', 'Department': 'Electrical/Electronic Engineering', 'State': 'Kaduna',
         'Gender': 'Male', 'EntryMode': 'Direct Entry', 'Housing': 'Off Campus', 'FundingSource': 'Self Funded',
         'ParentalEducationLevel': 'Primary', 'Age': 24, 'YearOfStudy': 3, 'Dependants': 2, 'GPA': 1.75,
         'PreviousSemesterGPA': 2.40, 'AttendanceRate': 42.0, 'StudyHoursPerWeek': 8, 'CoursesCreditLoad': 21,
@@ -489,7 +511,7 @@ SAMPLE_RECORDS = [
         'CounsellingVisits': 0, 'DistanceFromHome': 110
     },
     {
-        'StudentID': 'STU-1009', 'Faculty': 'Faculty of Education', 'Department': 'Educational Administration', 'State': 'Rivers',
+        'StudentID': 'STU-1009', 'Faculty': 'Faculty of Education', 'Department': 'Educational Management', 'State': 'Rivers',
         'Gender': 'Female', 'EntryMode': 'UTME', 'Housing': 'On Campus', 'FundingSource': 'Government Loan',
         'ParentalEducationLevel': 'Tertiary', 'Age': 21, 'YearOfStudy': 2, 'Dependants': 0, 'GPA': 3.85,
         'PreviousSemesterGPA': 3.70, 'AttendanceRate': 92.0, 'StudyHoursPerWeek': 22, 'CoursesCreditLoad': 18,
