@@ -22,33 +22,48 @@ st.set_page_config(
 )
 
 # Global Course Scoping in Sidebar (Stream-wise Indian academic format)
+def _clamp_course_scope():
+    """Reset the active course when the stream filter changes to a stream
+    that does not contain it, so scope stays consistent across pages."""
+    stream = st.session_state.get("sidebar_scope_stream", "All Streams")
+    courses = (
+        STREAM_COURSES_MAP.get(stream, ALL_COURSES)
+        if stream != "All Streams" else ALL_COURSES
+    )
+    current = st.session_state.get("active_course", "All Courses (Overview)")
+    if current != "All Courses (Overview)" and current not in courses:
+        st.session_state["active_course"] = "All Courses (Overview)"
+        st.session_state["sidebar_active_course"] = "All Courses (Overview)"
+
+
 with st.sidebar:
     st.markdown("### Course Scope")
     st.caption("Isolate analysis to one academic course across all pages.")
-    
+
     scope_stream = st.selectbox(
         "Filter by Stream",
         ["All Streams"] + STREAMS,
         index=0,
-        key="sidebar_scope_stream"
+        key="sidebar_scope_stream",
+        on_change=_clamp_course_scope
     )
-    
+
     if scope_stream != "All Streams":
         course_options = STREAM_COURSES_MAP.get(scope_stream, ALL_COURSES)
     else:
         course_options = ALL_COURSES
-        
+
     full_scope_options = ["All Courses (Overview)"] + course_options
-    
+
     if "active_course" not in st.session_state:
         st.session_state["active_course"] = "Computer Science"
 
+    # Safety net for course scopes set outside this widget (e.g. defaults or
+    # other pages): clamp into the current stream's options.
     current_course = st.session_state["active_course"]
-    # Clamp stale course scope when the stream filter changed: the keyed
-    # selectbox would otherwise keep a course outside the new option list.
-    if current_course not in full_scope_options:
+    if current_course != "All Courses (Overview)" and current_course not in full_scope_options:
         st.session_state["active_course"] = "All Courses (Overview)"
-        st.session_state.pop("sidebar_active_course", None)
+        st.session_state["sidebar_active_course"] = "All Courses (Overview)"
         current_course = st.session_state["active_course"]
     current_idx = full_scope_options.index(current_course)
     
