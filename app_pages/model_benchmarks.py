@@ -133,69 +133,69 @@ with st.container(border=True):
 # ==============================================================================
 # 2. CROSS-YEAR COMPARATIVE PERFORMANCE BENCHMARK (DYNAMIC 4- OR 5-YEAR)
 # ==============================================================================
-with st.container(border=True):
-    yr_range_label = f"Year 1 – Year {selected_max_yr}"
-    course_sub_label = f" — {selected_course}" if is_course_scoped else ""
-    st.subheader(f"Cross-Year Comparative Analysis (Academic Stages {yr_range_label}{course_sub_label})", anchor=False)
-    st.markdown(
-        f"Student attrition risks evolve across academic levels. "
-        f"This comparative analysis benchmarks FEDRA 3.0 detection sensitivity, triage precision, and overall reliability "
-        f"across **{selected_max_yr} academic years (Year 1 through Year {selected_max_yr})**"
-        + (f" for **{selected_course}**." if is_course_scoped else " across the university cohort.")
-    )
+# with st.container(border=True):
+#     yr_range_label = f"Year 1 – Year {selected_max_yr}"
+#     course_sub_label = f" — {selected_course}" if is_course_scoped else ""
+#     st.subheader(f"Cross-Year Comparative Analysis (Academic Stages {yr_range_label}{course_sub_label})", anchor=False)
+#     st.markdown(
+#         f"Student attrition risks evolve across academic levels. "
+#         f"This comparative analysis benchmarks FEDRA 3.0 detection sensitivity, triage precision, and overall reliability "
+#         f"across **{selected_max_yr} academic years (Year 1 through Year {selected_max_yr})**"
+#         + (f" for **{selected_course}**." if is_course_scoped else " across the university cohort.")
+#     )
     
-    with st.spinner("Evaluating cross-year performance metrics..."):
-        df_years = evaluate_models_by_year(
-            artifacts=artifacts,
-            department=selected_course if is_course_scoped else None,
-            max_year=selected_max_yr
-        )
+#     with st.spinner("Evaluating cross-year performance metrics..."):
+#         df_years = evaluate_models_by_year(
+#             artifacts=artifacts,
+#             department=selected_course if is_course_scoped else None,
+#             max_year=selected_max_yr
+#         )
         
-    col_y_chart, col_y_tbl = st.columns([1.3, 1.2])
+#     col_y_chart, col_y_tbl = st.columns([1.3, 1.2])
     
-    with col_y_chart:
-        fig_years = plot_year_performance_comparison(
-            df_years,
-            department=selected_course if is_course_scoped else None
-        )
-        if fig_years is not None:
-            st.plotly_chart(fig_years, width='stretch')
-        else:
-            st.warning("No year-level records available for the selected course.")
+#     with col_y_chart:
+#         fig_years = plot_year_performance_comparison(
+#             df_years,
+#             department=selected_course if is_course_scoped else None
+#         )
+#         if fig_years is not None:
+#             st.plotly_chart(fig_years, width='stretch')
+#         else:
+#             st.warning("No year-level records available for the selected course.")
         
-    with col_y_tbl:
-        st.markdown("##### Year-by-Year Performance Metrics")
-        st.dataframe(
-            df_years,
-            width='stretch',
-            column_config={
-                "Year": st.column_config.NumberColumn("Level", format="Year %d"),
-                "Academic_Stage": st.column_config.TextColumn("Stage"),
-                "Enrolled_N": st.column_config.NumberColumn("Enrolled", format="%d"),
-                "Attrition_Rate_Pct": st.column_config.NumberColumn("Attrition", format="%.1f%%"),
-                "Accuracy": st.column_config.NumberColumn("Accuracy", format="%.3f"),
-                "Precision": st.column_config.NumberColumn("Precision", format="%.3f"),
-                "Recall": st.column_config.NumberColumn("Recall", format="%.3f"),
-                "F1_Score": st.column_config.NumberColumn("F1", format="%.4f"),
-                "ROC_AUC": st.column_config.NumberColumn("ROC-AUC", format="%.4f"),
-                "Brier_Score": st.column_config.NumberColumn("Brier", format="%.4f")
-            },
-            hide_index=True
-        )
+#     with col_y_tbl:
+#         st.markdown("##### Year-by-Year Performance Metrics")
+#         st.dataframe(
+#             df_years,
+#             width='stretch',
+#             column_config={
+#                 "Year": st.column_config.NumberColumn("Level", format="Year %d"),
+#                 "Academic_Stage": st.column_config.TextColumn("Stage"),
+#                 "Enrolled_N": st.column_config.NumberColumn("Enrolled", format="%d"),
+#                 "Attrition_Rate_Pct": st.column_config.NumberColumn("Attrition", format="%.1f%%"),
+#                 "Accuracy": st.column_config.NumberColumn("Accuracy", format="%.3f"),
+#                 "Precision": st.column_config.NumberColumn("Precision", format="%.3f"),
+#                 "Recall": st.column_config.NumberColumn("Recall", format="%.3f"),
+#                 "F1_Score": st.column_config.NumberColumn("F1", format="%.4f"),
+#                 "ROC_AUC": st.column_config.NumberColumn("ROC-AUC", format="%.4f"),
+#                 "Brier_Score": st.column_config.NumberColumn("Brier", format="%.4f")
+#             },
+#             hide_index=True
+#         )
         
-        if not df_years.empty:
-            min_rec = df_years['Recall'].min() * 100
-            y1_attr = df_years.loc[df_years['Year'] == df_years['Year'].min(), 'Attrition_Rate_Pct'].iloc[0]
-            yn_yr = int(df_years['Year'].max())
-            yn_attr = df_years.loc[df_years['Year'] == yn_yr, 'Attrition_Rate_Pct'].iloc[0]
-            peak_row = df_years.loc[df_years['Attrition_Rate_Pct'].idxmax()]
-            st.info(
-                f"Key Findings Across {selected_max_yr} Academic Years"
-                + (f" ({selected_course}):\n" if is_course_scoped else ":\n")
-                + f"- Consistent Sensitivity: FEDRA 3.0 maintains Recall >= {min_rec:.1f}% across all {len(df_years)} levels ({yr_range_label}).\n"
-                + f"- Peak Attrition Stage: Year {int(peak_row['Year'])} shows the highest attrition at {peak_row['Attrition_Rate_Pct']:.1f}%.\n"
-                + f"- Entry vs. Final Year: Year 1 attrition is {y1_attr:.1f}% compared to {yn_attr:.1f}% in Year {yn_yr}."
-            )
+#         if not df_years.empty:
+#             min_rec = df_years['Recall'].min() * 100
+#             y1_attr = df_years.loc[df_years['Year'] == df_years['Year'].min(), 'Attrition_Rate_Pct'].iloc[0]
+#             yn_yr = int(df_years['Year'].max())
+#             yn_attr = df_years.loc[df_years['Year'] == yn_yr, 'Attrition_Rate_Pct'].iloc[0]
+#             peak_row = df_years.loc[df_years['Attrition_Rate_Pct'].idxmax()]
+#             st.info(
+#                 f"Key Findings Across {selected_max_yr} Academic Years"
+#                 + (f" ({selected_course}):\n" if is_course_scoped else ":\n")
+#                 + f"- Consistent Sensitivity: FEDRA 3.0 maintains Recall >= {min_rec:.1f}% across all {len(df_years)} levels ({yr_range_label}).\n"
+#                 + f"- Peak Attrition Stage: Year {int(peak_row['Year'])} shows the highest attrition at {peak_row['Attrition_Rate_Pct']:.1f}%.\n"
+#                 + f"- Entry vs. Final Year: Year 1 attrition is {y1_attr:.1f}% compared to {yn_attr:.1f}% in Year {yn_yr}."
+#             )
 
 # 3. Diagnostic Visualizations (ROC, PR, Reliability Curves)
 with st.container(border=True):
